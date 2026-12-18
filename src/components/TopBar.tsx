@@ -17,19 +17,20 @@ export function TopBar({ onHome, status }: { onHome?: () => void; status?: strin
           onClick={onHome}
           className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.02em]"
         >
-          <span className="inline-block size-5 rounded-[7px] bg-lime" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-icon.png" alt="" width={28} height={28} className="size-7" />
           localclip
         </button>
         <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-[3px] font-mono text-xs text-foreground/80">
           <span className="size-2 rounded-full bg-lime shadow-[0_0_0_3px_rgba(184,242,51,.35)]" />
-          {label} · 0 Bytes Uploaded
+          {label}<span className="hidden sm:inline"> · 0 Bytes Uploaded</span>
         </span>
       </div>
       <nav className="flex items-center gap-5 text-[15px] font-medium text-muted">
-        <a href="https://atiqisrak.space" className="hover:text-foreground">
+        <a href="https://atiqisrak.space" className="hidden hover:text-foreground sm:inline">
           by Atiq Israk
         </a>
-        <a href="https://atiqisrak.space/tools" className="hover:text-foreground">
+        <a href="https://atiqisrak.space/tools" className="hidden hover:text-foreground sm:inline">
           More Tools
         </a>
         <a

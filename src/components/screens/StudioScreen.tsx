@@ -9,8 +9,8 @@ import { dur, mmss } from "@/lib/format";
 import { useCrop, useLiveTime, usePlaying } from "@/lib/hooks";
 import type { Analysis } from "@/lib/pipeline";
 import { drawFrame, type CaptionStyle } from "@/lib/render/draw";
-import { type ExportSettings } from "@/lib/render/export";
-import type { Clip } from "@/lib/types";
+import { clipKey, type ExportSettings } from "@/lib/render/export";
+import type { Clip, FaceSample } from "@/lib/types";
 
 export type { CaptionStyle };
 const STYLES: Array<[CaptionStyle, string]> = [
@@ -106,6 +106,10 @@ function SourceCard({
   vh,
   crop,
   tracking,
+  samples,
+  lockX,
+  onLock,
+  canLock,
 }: {
   video: HTMLVideoElement | null;
   clip: Clip;
@@ -113,6 +117,10 @@ function SourceCard({
   vh: number;
   crop: Crop | null;
   tracking: string;
+  samples: FaceSample[] | null;
+  lockX: number | null;
+  onLock: (x: number | null) => void;
+  canLock: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const t = useLiveTime(video);
@@ -129,17 +137,46 @@ function SourceCard({
   };
   const left = vw ? (cropAt(Math.max(0, t - clip.start)) / vw) * 100 : 0;
   const portrait = vh > vw;
+  // faces from the nearest sample, so the user can see what can be clicked
+  const faces = useMemo(() => {
+    if (!samples?.length || !vw) return [];
+    let best = samples[0];
+    for (const s of samples) if (Math.abs(s.t - t) < Math.abs(best.t - t)) best = s;
+    return best.faces;
+  }, [samples, t, vw]);
   return (
     <div className="card flex flex-col gap-2.5 p-4">
-      <div className="flex justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-[15px] font-bold">Source {portrait ? "9:16" : "16:9"}</span>
-        <Mono>{tracking}</Mono>
+        {lockX !== null ? (
+          <button onClick={() => onLock(null)} className="rounded-full bg-foreground px-2.5 py-0.5 font-mono text-[11px] text-white">
+            locked · clear
+          </button>
+        ) : (
+          <Mono>{tracking}</Mono>
+        )}
       </div>
       <div
-        className={`relative mx-auto w-full overflow-hidden rounded-2xl bg-lilac-soft ${portrait ? "max-w-[180px]" : ""}`}
+        className={`relative mx-auto w-full overflow-hidden rounded-2xl bg-lilac-soft ${portrait ? "max-w-[180px]" : ""} ${canLock ? "cursor-crosshair" : ""}`}
         style={{ aspectRatio: `${vw || 16} / ${vh || 9}` }}
+        onClick={(e) => {
+          if (!canLock) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onLock(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+        }}
       >
         <canvas ref={canvas} width={480} height={Math.round((480 * (vh || 9)) / (vw || 16))} className="size-full" />
+        {canLock &&
+          faces.map((f, i) => (
+            <div
+              key={i}
+              className="pointer-events-none absolute border border-dashed border-white/80"
+              style={{ left: `${(f.x / vw) * 100}%`, top: `${(f.y / vh) * 100}%`, width: `${(f.width / vw) * 100}%`, height: `${(f.height / vh) * 100}%` }}
+            />
+          ))}
+        {lockX !== null && (
+          <div className="pointer-events-none absolute inset-y-0 w-px bg-foreground/70" style={{ left: `${lockX * 100}%` }} />
+        )}
         <div
           className="absolute inset-y-0 box-border border-[3px] border-lime bg-lime/15 transition-[left] duration-150"
           style={{ width: `${vw ? (cw / vw) * 100 : 31.6}%`, left: `${left}%` }}
@@ -200,7 +237,15 @@ export function StudioScreen({
   const clip = clips[sel];
   const vw = video?.videoWidth || analysis.width;
   const vh = video?.videoHeight || analysis.height;
-  const { crop, status, progress, points, cw } = useCrop(file, clip, vw, vh, layout);
+  const key = clip ? clipKey(clip) : "";
+  const lockX = settings.locks[key] ?? null;
+  const setLock = (x: number | null) => {
+    const locks = { ...settings.locks };
+    if (x === null) delete locks[key];
+    else locks[key] = x;
+    onSettings({ ...settings, locks });
+  };
+  const { samples, crop, status, progress, points, cw } = useCrop(file, clip, vw, vh, layout, lockX);
 
   const seek = useCallback(
     (time: number) => {
@@ -315,7 +360,12 @@ export function StudioScreen({
 
         {/* middle column */}
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-3.5">
-          <SourceCard video={video} clip={clip} vw={vw} vh={vh} crop={crop} tracking={trackingLabel} />
+          <SourceCard video={video} clip={clip} vw={vw} vh={vh} crop={crop} tracking={trackingLabel} samples={samples} lockX={lockX} onLock={setLock} canLock={layout === "auto"} />
+          {layout === "auto" && (
+            <p className="-mt-2 px-1 font-mono text-[11px] text-muted">
+              Wrong person tracked? Click them in the source to lock the crop on them.
+            </p>
+          )}
 
           <div className="card flex flex-col gap-2.5 p-4">
             <span className="text-[15px] font-bold">Caption style</span>

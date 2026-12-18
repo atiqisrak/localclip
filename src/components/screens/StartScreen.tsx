@@ -126,6 +126,19 @@ export function StartScreen({
           9:16 · 37s
         </span>
       </div>
+      <div className="flex w-full justify-center gap-3 md:hidden" aria-hidden>
+        {[7, 2, 6].map((n, i) => {
+          const s = SAMPLES[n - 1];
+          return (
+            <div
+              key={n}
+              className={`aspect-[9/16] w-[30%] max-w-[130px] overflow-hidden rounded-2xl shadow-[0_14px_30px_rgba(30,28,20,.16)] ${i === 1 ? "-mt-4 border-[3px] border-lime" : "mt-4"}`}
+            >
+              <video src={sampleUrl(s)} poster={samplePoster(s)} autoPlay muted loop playsInline preload="metadata" className="size-full object-cover" />
+            </div>
+          );
+        })}
+      </div>
     </main>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TopBar } from "@/components/TopBar";
 import { StartScreen } from "@/components/screens/StartScreen";
+import { Landing } from "@/components/Landing";
 import { SamplesScreen } from "@/components/screens/SamplesScreen";
 import { ProcessingScreen, type Steps } from "@/components/screens/ProcessingScreen";
 import { StudioScreen } from "@/components/screens/StudioScreen";
@@ -120,6 +121,7 @@ export default function Home() {
               onSamples={() => setScreen("samples")}
             />
           )}
+          {screen === "start" && <Landing />}
           {screen === "samples" && (
             <SamplesScreen
               onBack={() => setScreen("start")}
