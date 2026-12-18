@@ -1,6 +1,25 @@
 {
   "name": "localclip",
   "version": "0.1.0",
+  "description": "Turn a podcast into captioned 9:16 Reels, entirely in your browser. No uploads.",
+  "license": "MIT",
+  "author": "Atiq Israk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atiqisrak/localclip.git"
+  },
+  "bugs": {
+    "url": "https://github.com/atiqisrak/localclip/issues"
+  },
+  "keywords": [
+    "podcast",
+    "reels",
+    "whisper",
+    "webgpu",
+    "webcodecs",
+    "local-first",
+    "privacy"
+  ],
   "private": true,
   "scripts": {
     "dev": "next dev --port 3066",
