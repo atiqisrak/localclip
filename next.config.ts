@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: { unoptimized: true },
   turbopack: {
+    rules: {
+      '*.css': { loaders: ['@tailwindcss/turbopack'], as: '*.css' },
+    },
     resolveAlias: {
       sharp: './src/lib/empty-module.ts',
       'onnxruntime-node': './src/lib/empty-module.ts',

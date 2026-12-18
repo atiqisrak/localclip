@@ -1,31 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# localclip
 
-## Getting Started
+**Turn a podcast into captioned 9:16 Reels without uploading a single byte.** Transcription, clip scoring, face-tracked cropping and MP4 rendering all run in your browser. MIT.
 
-First, run the development server:
+<!-- GIF: drop a screen recording here (press Shift+D in the app to hide the chrome while recording) -->
+
+## How it works
+
+```
+ file ──► mediabunny (stream decode) ──► 16 kHz mono ──► Whisper (worker, WebGPU/WASM) ──► words
+                                                                                          │
+ energy envelope ◄── RMS 250 ms ◄──────────────────────────────────────────────────────────┤
+                                                                                          ▼
+                                                   hook scorer: top 3–5 clips, 20–55 s, sentence-aligned
+                                                                                          │
+ MediaPipe BlazeFace @ 4 fps ──► EMA + deadzone crop (or split 2-up) ──► render worker ──► .mp4 + .srt + .json
+                                                      (OffscreenCanvas → WebCodecs H.264 + AAC)
+```
+
+Everything stays on the device. The only network traffic is the one-time download of the model and WASM files (Hugging Face, jsDelivr, Google storage), which the browser caches. After that you can switch to airplane mode and the whole pipeline still runs.
+
+## Features
+
+- Whisper `tiny.en` (default), `base.en` or multilingual `tiny`, with word-level timestamps
+- Hook scoring: question/number/"you"/contrarian openers, pace, loudness, dead-air penalty, with a visible breakdown
+- Speaker-tracked 9:16 crop (6 % deadzone, EMA smoothing) or split 2-up layout
+- Caption presets: Hormozi Pop, Minimal Editorial, Terminal Mono
+- Export 1080×1920 or 720×1280 MP4, plus `.srt` and `.json`
+- `Shift+D` toggles demo-recording mode
+
+## Browser support
+
+Needs WebCodecs video and audio encoding (Chrome / Edge 113+, recent Chromium browsers). WebGPU is used for Whisper when present, otherwise WASM. Unsupported browsers get an explanatory screen.
+
+## Quickstart
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev      # http://localhost:3000
+pnpm test     # engine unit tests (vitest)
+pnpm build    # static export to out/
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Deploy `out/` to any static host. `vercel.json` sets the COOP/COEP headers that threaded WASM needs.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js (static export), React, TypeScript, Tailwind, [mediabunny](https://mediabunny.dev), `@huggingface/transformers`, `@mediapipe/tasks-vision`, vitest.
 
-## Learn More
+## Verify it is local
 
-To learn more about Next.js, take a look at the following resources:
+Load a video once so the models are cached, open DevTools, Network tab, go offline, and run it again. No requests go out.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## License
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT, see [LICENSE](LICENSE).

@@ -1,26 +1,72 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f3f2ee;
+  --foreground: #111111;
+  --muted: #55534c;
+  --subtle: #77746a;
+  --line: #e2e0d8;
+  --line-soft: #eeece5;
+  --card: #ffffff;
+  --lime: #b8f233;
+  --lime-soft: #cff27e;
+  --lilac: #c9b6ff;
+  --lilac-soft: #e4dbff;
+  --peach: #ffc9a8;
+  --mint: #bde8c8;
+  --sky: #ddebff;
+  --blue: #3b5bff;
+  --accent: #6f67e0;
+  --coral: #ff6b5e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-card: var(--card);
+  --color-lime: var(--lime);
+  --color-lime-soft: var(--lime-soft);
+  --color-lilac: var(--lilac);
+  --color-lilac-soft: var(--lilac-soft);
+  --color-peach: var(--peach);
+  --color-mint: var(--mint);
+  --color-sky: var(--sky);
+  --color-blue: var(--blue);
+  --color-accent: var(--accent);
+  --color-coral: var(--coral);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-jetbrains);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 15px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.04),
+    0 14px 34px rgba(30, 28, 20, 0.07);
+}
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #111;
+  outline-offset: 2px;
 }
