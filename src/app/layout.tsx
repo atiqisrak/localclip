@@ -16,9 +16,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "localclip: podcast to Reels, in your browser",
+  title: "localclip | Viral Reels, in minutes",
   description:
-    "Free, open-source podcast to captioned 9:16 clip maker. Transcription, hook scoring, face-tracked crop and rendering run 100% locally.",
+    "Free, open-source video to captioned 9:16 clip maker. Transcription, hook scoring, face-tracked crop and rendering run 100% locally.",
 };
 
 const jsonLd = {
