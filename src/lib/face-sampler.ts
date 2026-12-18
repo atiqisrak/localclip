@@ -8,7 +8,7 @@ const LANDMARKER_URL = `${MODELS}/face_landmarker/face_landmarker/float16/1/face
 const DETECTOR_URL = `${MODELS}/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`;
 
 /** Frames are downscaled before detection; results are mapped back to source pixels. */
-const DETECT_W = 640;
+const DETECT_W = 1280;
 export const FACE_FPS = 5;
 
 type Detect = (canvas: HTMLCanvasElement, tMs: number) => FaceBox[];
@@ -22,26 +22,67 @@ async function createDetect(srcW: number, srcH: number): Promise<{ detect: Detec
   try {
     const lm = await FaceLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: LANDMARKER_URL },
-      runningMode: 'VIDEO',
+      // IMAGE mode: we feed overlapping tiles, so video tracking state would be meaningless.
+      runningMode: 'IMAGE',
       numFaces: 3,
       outputFaceBlendshapes: true,
-      minFaceDetectionConfidence: 0.5,
+      minFaceDetectionConfidence: 0.3,
+      minFacePresenceConfidence: 0.3,
     });
+    const tile = document.createElement('canvas');
+    const tctx = tile.getContext('2d', { willReadFrequently: true })!;
+    /** luma std-dev of a box in the current tile (flat cartoon faces score low). */
+    const lumaStd = (x: number, y: number, w: number, h: number): number | undefined => {
+      const X = Math.max(0, Math.floor(x)), Y = Math.max(0, Math.floor(y));
+      const W = Math.min(tile.width - X, Math.ceil(w)), H = Math.min(tile.height - Y, Math.ceil(h));
+      if (W < 4 || H < 4) return undefined;
+      const d = tctx.getImageData(X, Y, W, H).data;
+      let n = 0, s = 0, s2 = 0;
+      for (let i = 0; i < d.length; i += 8) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        n++; s += l; s2 += l * l;
+      }
+      return Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2));
+    };
     return {
       close: () => lm.close(),
-      detect: (canvas, tMs) => {
-        const r = lm.detectForVideo(canvas, tMs);
-        return r.faceLandmarks.map((pts, i) => {
-          let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
-          for (const p of pts) {
-            if (p.x < x0) x0 = p.x;
-            if (p.x > x1) x1 = p.x;
-            if (p.y < y0) y0 = p.y;
-            if (p.y > y1) y1 = p.y;
-          }
-          const jaw = r.faceBlendshapes?.[i]?.categories.find((c) => c.categoryName === 'jawOpen')?.score;
-          return { x: x0 * srcW, y: y0 * srcH, width: (x1 - x0) * srcW, height: (y1 - y0) * srcH, jaw };
-        });
+      // The face model sees a small fixed-size input, so small/turned faces in a wide frame vanish.
+      // Run it on overlapping square tiles (faces fill more of the input) and merge duplicates.
+      detect: (canvas) => {
+        const W = canvas.width, H = canvas.height;
+        const side = Math.min(W, Math.round(H * 0.75));
+        const stride = Math.round(side * 0.85);
+        const xs: number[] = [];
+        for (let x = 0; ; x += stride) {
+          xs.push(Math.min(x, W - side));
+          if (x + side >= W) break;
+        }
+        tile.width = tile.height = side;
+        const sx = srcW / W, sy = srcH / H;
+        const found: FaceBox[] = [];
+        for (const xo of xs) {
+          tctx.drawImage(canvas, xo, 0, side, side, 0, 0, side, side);
+          const r = lm.detect(tile);
+          r.faceLandmarks.forEach((pts, i) => {
+            let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+            for (const p of pts) {
+              if (p.x < x0) x0 = p.x;
+              if (p.x > x1) x1 = p.x;
+              if (p.y < y0) y0 = p.y;
+              if (p.y > y1) y1 = p.y;
+            }
+            const jaw = r.faceBlendshapes?.[i]?.categories.find((c) => c.categoryName === 'jawOpen')?.score;
+            const tex = lumaStd(x0 * side, y0 * side, (x1 - x0) * side, (y1 - y0) * side);
+            found.push({ x: (x0 * side + xo) * sx, y: y0 * side * sy, width: (x1 - x0) * side * sx, height: (y1 - y0) * side * sy, jaw, tex });
+          });
+        }
+        // Overlapping tiles report the same face twice: keep the larger, drop near-coincident ones.
+        const kept: FaceBox[] = [];
+        for (const f of [...found].sort((a, b) => b.width - a.width)) {
+          const cx = f.x + f.width / 2;
+          if (!kept.some((k) => Math.abs(k.x + k.width / 2 - cx) < k.width * 0.5)) kept.push(f);
+        }
+        return kept;
       },
     };
   } catch (err) {
@@ -97,6 +138,12 @@ export async function sampleFaces(
       const multi = samples.filter((x) => x.faces.length > 1).length;
       const jaw = samples.some((x) => x.faces.some((f) => f.jaw !== undefined));
       console.info('[faces]', samples.length, 'samples in', Math.round(performance.now() - t0), 'ms;', multi, 'with 2+ faces; speaker data', jaw);
+      // TEMP DEBUG: where are detected faces (center x as % of width, width as % of width)?
+      const none = samples.filter((x) => !x.faces.length).length;
+      const rows = samples
+        .filter((_, k) => k % 10 === 0)
+        .map((x) => `${x.t.toFixed(1)}s[${x.faces.map((f) => `${Math.round(((f.x + f.width / 2) / track.displayWidth) * 100)}%/w${Math.round((f.width / track.displayWidth) * 100)}/j${f.jaw?.toFixed(2) ?? '-'}/tx${f.tex?.toFixed(0) ?? '-'}`).join(' ')}]`);
+      console.info('[faces-debug] no-face samples', none, '| src', track.displayWidth, 'x', track.displayHeight, '|', rows.join(' '));
       return samples;
     } finally {
       close();

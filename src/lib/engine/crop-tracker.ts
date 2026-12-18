@@ -11,6 +11,21 @@ export interface CropOptions {
   tau?: number;
   /** faces count as a pair when smaller/larger width >= this */
   splitRatio?: number;
+  /** user-locked speaker: x in source pixels. Crop follows the nearest face (or holds here if none). */
+  lockCx?: number;
+}
+
+/**
+ * Drop faces that are much flatter (less pixel texture) than another face in the same sample:
+ * posters, cartoons and screens vs real people. A lone face is never dropped.
+ */
+export function dropFlatFaces(samples: FaceSample[], ratio = 0.6): FaceSample[] {
+  return samples.map((s) => {
+    const texs = s.faces.flatMap((f) => (f.tex === undefined ? [] : [f.tex]));
+    if (texs.length < 2) return s;
+    const max = Math.max(...texs);
+    return { ...s, faces: s.faces.filter((f) => f.tex === undefined || f.tex >= max * ratio) };
+  });
 }
 
 export function cropWidth(videoW: number, videoH: number): number {
@@ -163,8 +178,20 @@ export function trackCrop(samples: FaceSample[], opts: CropOptions): CropPoint[]
   // Targets only where a face was seen (gaps hold the last position); mode follows the latest detection.
   const pts: { t: number; v: number }[] = [];
   const modes: { t: number; mode: 'single' | 'split' }[] = [];
-  const speakers = pickSpeakers(sorted, videoW);
+  const speakers = opts.lockCx === undefined ? pickSpeakers(sorted, videoW) : [];
+  let follow = opts.lockCx;
   for (const [i, s] of sorted.entries()) {
+    if (follow !== undefined) {
+      // locked: follow the face nearest the last known spot; no face nearby -> hold
+      const near = s.faces
+        .filter((f) => Math.abs(centerX(f) - follow!) < 0.15 * videoW)
+        .sort((a, b) => Math.abs(centerX(a) - follow!) - Math.abs(centerX(b) - follow!))[0];
+      if (!near) continue;
+      follow = centerX(near);
+      pts.push({ t: s.t, v: clampC(follow) });
+      modes.push({ t: s.t, mode: 'single' });
+      continue;
+    }
     const tg = targetFor(s.faces, splitRatio);
     if (!tg) continue;
     const sp = speakers[i];
@@ -172,7 +199,7 @@ export function trackCrop(samples: FaceSample[], opts: CropOptions): CropPoint[]
     pts.push({ t: s.t, v: clampC(tg.cx) });
     modes.push({ t: s.t, mode: tg.mode });
   }
-  const path = smoothPath(pts, fps, frames, clampC(videoW / 2), deadzone * videoW, tau);
+  const path = smoothPath(pts, fps, frames, clampC(opts.lockCx ?? videoW / 2), deadzone * videoW, tau);
 
   const out: CropPoint[] = [];
   let mi = 0;

@@ -29,6 +29,8 @@ export interface FaceBox {
   height: number;
   /** jaw-open blendshape 0..1 when the landmarker ran; drives active-speaker choice */
   jaw?: number;
+  /** luma std-dev inside the box: flat cartoon/poster faces score low, real faces high */
+  tex?: number;
 }
 
 export interface FaceSample {

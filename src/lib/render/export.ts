@@ -1,4 +1,4 @@
-import { cropWidth, trackCrop, trackSplit } from '@/lib/engine/crop-tracker';
+import { cropWidth, dropFlatFaces, trackCrop, trackSplit } from '@/lib/engine/crop-tracker';
 import type { CaptionStyle } from '@/lib/render/draw';
 import type { Clip, FaceSample } from '@/lib/types';
 import type { RenderMessage, RenderRequest } from '@/workers/render.worker';
@@ -9,14 +9,31 @@ export interface ExportSettings {
   style: CaptionStyle;
   layout: 'auto' | 'split';
   res: '1080' | '720';
+  /** user-locked speaker per clip (see clipKey): x as a fraction of source width */
+  locks: Record<string, number>;
 }
 
-export const defaultSettings: ExportSettings = { style: 'hormozi', layout: 'auto', res: '1080' };
+export const defaultSettings: ExportSettings = { style: 'hormozi', layout: 'auto', res: '1080', locks: {} };
+
+export const clipKey = (c: Pick<Clip, 'start' | 'end'>) => `${c.start}-${c.end}`;
 
 /** Crop curves for a clip from face samples (times relative to clip start). */
-export function buildCrop(samples: FaceSample[], clip: Clip, vw: number, vh: number, layout: 'auto' | 'split') {
-  const shifted = samples.map((s) => ({ ...s, t: s.t - clip.start }));
-  const o = { videoW: vw, videoH: vh, fps: CROP_FPS, duration: clip.end - clip.start };
+export function buildCrop(
+  samples: FaceSample[],
+  clip: Clip,
+  vw: number,
+  vh: number,
+  layout: 'auto' | 'split',
+  lockX?: number | null,
+) {
+  const shifted = dropFlatFaces(samples.map((s) => ({ ...s, t: s.t - clip.start })));
+  const o = {
+    videoW: vw,
+    videoH: vh,
+    fps: CROP_FPS,
+    duration: clip.end - clip.start,
+    lockCx: lockX == null ? undefined : lockX * vw,
+  };
   return {
     single: trackCrop(shifted, o),
     split: layout === 'split' ? trackSplit(shifted, o) : null,
@@ -42,7 +59,7 @@ export async function renderClip(
   } catch {
     // no face model (offline first run): centered crop
   }
-  const crop = buildCrop(samples, clip, vw, vh, settings.layout);
+  const crop = buildCrop(samples, clip, vw, vh, settings.layout, settings.locks[clipKey(clip)]);
 
   return new Promise<Blob>((resolve, reject) => {
     const worker = new Worker(new URL('../../workers/render.worker.ts', import.meta.url), { type: 'module' });

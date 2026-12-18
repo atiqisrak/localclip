@@ -40,7 +40,7 @@ export function usePlaying(video: HTMLVideoElement | null): boolean {
 export type CropStatus = "idle" | "tracking" | "done" | "fallback";
 
 /** Face samples for one clip (computed lazily, cached per clip) turned into crop curves. Falls back to a centered crop. */
-export function useCrop(file: File | null, clip: Clip | undefined, vw: number, vh: number, layout: "auto" | "split" = "auto") {
+export function useCrop(file: File | null, clip: Clip | undefined, vw: number, vh: number, layout: "auto" | "split" = "auto", lockX: number | null = null) {
   const cache = useRef(new Map<string, FaceSample[]>());
   const [samples, setSamples] = useState<FaceSample[] | null>(null);
   const [status, setStatus] = useState<CropStatus>("idle");
@@ -77,8 +77,8 @@ export function useCrop(file: File | null, clip: Clip | undefined, vw: number, v
   }, [file, clip, vw, vh]);
 
   const crop = useMemo(
-    () => (clip && vw && vh ? buildCrop(samples ?? [], clip, vw, vh, layout) : null),
-    [samples, clip, vw, vh, layout],
+    () => (clip && vw && vh ? buildCrop(samples ?? [], clip, vw, vh, layout, lockX) : null),
+    [samples, clip, vw, vh, layout, lockX],
   );
-  return { crop, status, progress, points: samples ? crop?.single ?? null : null, cw: crop?.cw ?? 0 };
+  return { samples, crop, status, progress, points: samples ? crop?.single ?? null : null, cw: crop?.cw ?? 0 };
 }

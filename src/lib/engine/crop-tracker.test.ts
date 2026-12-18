@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropWidth, trackCrop } from './crop-tracker';
+import { cropWidth, dropFlatFaces, trackCrop } from './crop-tracker';
 import type { FaceSample } from '../types';
 
 const base = { videoW: 1920, videoH: 1080, fps: 30, duration: 10 };
@@ -79,5 +79,32 @@ describe('pickSpeakers', () => {
   it('returns null when there is no jaw data', () => {
     const s = [{ t: 0, faces: [{ x: 0, y: 0, width: 100, height: 100 }] }];
     expect(pickSpeakers(s, 1920)).toEqual([null]);
+  });
+
+});
+
+describe('lock and poster filter', () => {
+  const cw = cropWidth(1920, 1080);
+  // poster-style large flat face in the middle + small real speaker on the right
+  const poster = { ...face(880, 260), tex: 12 };
+  const person = { ...face(1480, 120), tex: 40 };
+  const two: FaceSample[] = Array.from({ length: 40 }, (_, i) => ({ t: i * 0.25, faces: [poster, person] }));
+
+  it('dropFlatFaces removes a much flatter face but never a lone one', () => {
+    expect(dropFlatFaces(two)[0].faces).toEqual([person]);
+    expect(dropFlatFaces([{ t: 0, faces: [poster] }])[0].faces).toEqual([poster]);
+  });
+
+  it('lock follows the face nearest the locked x, ignoring a larger face elsewhere', () => {
+    const free = trackCrop(two, base);
+    const locked = trackCrop(two, { ...base, lockCx: 1500 });
+    const mid = locked[locked.length - 1].x + cw / 2;
+    expect(Math.abs(mid - 1480)).toBeLessThan(cw / 2); // centred near the person
+    expect(locked[locked.length - 1].x).toBeGreaterThan(free[free.length - 1].x);
+  });
+
+  it('lock holds the clicked spot when no face is near it', () => {
+    const pts = trackCrop([{ t: 0, faces: [face(300)] }], { ...base, lockCx: 1500 });
+    expect(pts[pts.length - 1].x + cw / 2).toBeGreaterThan(1200);
   });
 });
