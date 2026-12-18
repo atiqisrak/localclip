@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# claude (private, repo is public)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
