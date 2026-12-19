@@ -131,7 +131,7 @@ After changing `fetch-sidecars.sh`, the CI sidecar cache key changes automatical
 
 | Branch | State |
 |---|---|
-| `desktop/d2-d4-native-app` | PR open to `main`. It includes the D1 commit, so the `desktop/d1-backend-seam` branch can be deleted once this merges. |
+| `desktop/d2-d4-native-app` | [PR #8](https://github.com/atiqisrak/localclip/pull/8) open to `main`. It includes the D1 commit, so the `desktop/d1-backend-seam` branch can be deleted once this merges. |
 | `desktop/d1-backend-seam` | Contained in the branch above; no separate PR needed. |
 | `docs/branch-naming` | The branch naming rule for CONTRIBUTING.md; needs its own PR. |
 
