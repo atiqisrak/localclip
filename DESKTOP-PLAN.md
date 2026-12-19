@@ -14,85 +14,97 @@ Wrap the existing web app in a native macOS shell. Move the heavy steps onto the
 - Windows or Linux builds. Possible later, because Tauri supports them, but not planned.
 - Any cloud features, accounts, telemetry or auto-update server. Updates are manual downloads from GitHub Releases.
 
-## Approach: Tauri v2 shell plus native helper binaries
+## Approach: Tauri v2 shell plus one native sidecar (whisper.cpp)
 ```
-┌──────────── LocalClip.app ────────────┐
-│ WKWebView ── loads Next.js static `out/` │
-│   src/lib/engine/*   (unchanged)          │
+┌──────────── LocalClip.app ─────────────────┐
+│ WKWebView ── loads Next.js static `out/`    │
+│   src/lib/engine/*   (unchanged)            │
 │   src/lib/backend/   web │ native ◄── picked at runtime
-│          │ invoke() / events               │
-│ Rust core (src-tauri/)                     │
-│   transcribe ─► whisper.cpp  (Metal + Core ML / ANE)
-│   probe/audio ─► ffmpeg                    │
-│   export? ─► ffmpeg h264_videotoolbox  (only if D4 shows a gain)
-└────────────────────────────────────────────┘
+│   decode (mediabunny) ─► 16 kHz PCM ─┐      │
+│          │ invoke(): raw PCM chunks, Channel progress
+│ Rust core (src-tauri/)               ▼      │
+│   models.rs     download + SHA-256 + cache  │
+│   transcribe.rs WAV ─► whisper-cli (Metal) ─► words
+└─────────────────────────────────────────────┘
 ```
-- **Why Tauri:** the bundle is about 15 MB, against about 150 MB for Electron. It reuses the static export as-is. Rust can spawn the helper binaries and stream their progress back to the page.
-- **Backend seam:** a new `src/lib/backend/` with one interface. `web.ts` wraps today's workers and `native.ts` calls Tauri commands. `pipeline.ts` and `export.ts` talk only to this interface. The app picks the backend from `'__TAURI_INTERNALS__' in window`. The web build never imports any Tauri code (dynamic import plus an alias to `empty-module.ts`).
+- **Why Tauri:** the bundle is about 15 MB, against about 150 MB for Electron. It reuses the static export as-is. Rust can spawn the sidecar and stream its progress back to the page.
+- **Backend seam:** `src/lib/backend/` has one interface (`types.ts`). `web.ts` wraps the workers; `native.ts` reuses `web.ts` for everything except transcription, which goes to Rust. `getBackend()` picks native when `'__TAURI_INTERNALS__' in window` and loads it as a lazy chunk (about 3 KB), so web users never download it.
+- **Change from the first draft (2026-12-19): no ffmpeg.** The web view already stream-decodes audio to 16 kHz PCM, so the native side only needs that PCM. This removes the ffmpeg sidecar, its LGPL licensing work, file paths, the asset protocol and the native file dialog. Cost: the PCM still sits in web-view memory (about 460 MB for 2 h of audio), the same as on the web today. If 2 h+ inputs run out of memory, add ffmpeg decoding later.
 
 ```ts
 interface Backend {
   kind: 'web' | 'native';
-  openSource(): Promise<Source>;                    // native: file dialog → path + asset URL for <video>
-  transcribe(src: Source, model: ModelId, on: Progress): Promise<WordToken[]>;
-  energy(src: Source): Promise<Float32Array>;       // native: ffmpeg → 16 kHz PCM → engine/energy.ts
-  faces(src: Source, on: Progress): Promise<FaceSample[]>;
-  exportClip(src: Source, clip: Clip, s: ExportSettings, on: Progress): Promise<Blob | string>; // string = saved path
+  decodeAudio(src: Source, onProgress?): Promise<IngestResult>;          // both: mediabunny
+  transcribe(audio: Float32Array, model, ev: TranscribeEvents, signal): Promise<WordToken[]>; // native: whisper.cpp
+  sampleFaces(src: Source, start, end, onProgress?): Promise<FaceSample[]>; // both: MediaPipe (desktop: bundled files)
+  encodeClip(src: Source, req: EncodeRequest, onProgress, signal?): Promise<Blob>;           // both: mediabunny + WebCodecs
 }
 ```
 
 ## Per-step decisions
-| Step | Web today | Desktop v1 | Notes |
+| Step | Web | Desktop v1 | Notes |
 |---|---|---|---|
-| Decode audio | mediabunny stream in a worker | `ffmpeg -i <path> -ac 1 -ar 16000 -f f32le` | No size limit. Energy is computed from the same PCM. |
-| Transcription | transformers.js Whisper (WebGPU/WASM) | `whisper.cpp` sidecar with Metal; Core ML encoder when the model has one | Word timestamps via `--output-json-full` (`-ojf`) plus per-token timing, mapped to `WordToken[]`. Progress is parsed from stderr. |
-| Face detection | MediaPipe WASM at 5 fps | **Keep MediaPipe** (it runs in WKWebView) | Swift Vision via a Tauri plugin is a later option; build it only if profiling shows MediaPipe is the bottleneck. |
+| Decode audio | mediabunny stream in a worker | Same | Needs WebCodecs `AudioDecoder` in WKWebView (Safari 26+). |
+| Transcription | transformers.js Whisper (WebGPU/WASM) | `whisper-cli` sidecar, Metal | PCM goes over IPC as raw 16-bit chunks of about 8 MB into a WAV in the app cache. Flags: `-oj -ml 1 -sow -pp -t ≤8 -l en|auto`. Each JSON segment is one word, with `offsets` in ms. Progress comes from `progress = N%` on stderr. Cancelling kills the process. |
+| Face detection | MediaPipe WASM at 5 fps, CDN | Same code; wasm and models bundled into `public/mediapipe/` by `scripts/desktop-assets.mjs` (SHA-256 pinned) | Works offline. Swift Vision only if profiling says so. |
 | Scoring, crop, captions | `src/lib/engine/*` | Same code | No change. |
-| Export | mediabunny + WebCodecs in a worker | **Measure first.** Safari's WebCodecs `VideoEncoder` already uses VideoToolbox | If it is too slow, render captions as PNG frames or ASS subtitles and encode with ffmpeg `h264_videotoolbox`. Caption looks must match the canvas presets pixel for pixel, which is the main risk. |
-| Files | `File` copied into the page | Native path from the dialog; preview through the `asset:` protocol (`convertFileSrc`) | Save the export to a user-picked folder. |
+| Export | mediabunny + WebCodecs in a worker | Same; **measured** by the `[export-bench]` console line | Safari's `VideoEncoder` uses VideoToolbox. An ffmpeg path is only built if D4 numbers say so. |
+| Files | `File` from input or drop | Same; window `dragDropEnabled: false` so HTML drop still works | No paths needed. |
+| Cross-origin isolation | COOP/COEP via `vercel.json` | Not set | Only transformers.js threads needed it, and the desktop app doesn't run that. |
 
 ## Models
 - Stored in `~/Library/Application Support/space.atiqisrak.localclip/models/`.
-- First run downloads the ggml Whisper models from Hugging Face (tiny.en, base.en, small.en, plus a multilingual option), and the Core ML encoder `.mlmodelc` if one exists. Each download is checked against a pinned SHA-256.
-- Model picker UI shows size, speed and accuracy, with a delete button.
-- After download no network calls are made. Verify with the macOS firewall or Little Snitch.
+- Downloaded on first use from `huggingface.co/ggerganov/whisper.cpp`: `tiny.en`, `base.en` and `tiny` (the same ids as the web app). Each is streamed to a `.part` file, checked against a pinned SHA-256 and size, then renamed.
+- Rust commands: `model_status`, `ensure_model` (progress over a `Channel`), `delete_model`. A model picker UI with sizes and delete is later work.
+- Not yet: `small.en` (it needs a web-side model id too), and Core ML encoders.
+- After download no network calls are made. MediaPipe is bundled. Verify with the macOS firewall or Little Snitch.
 
 ## Repo changes
 ```
-src-tauri/                  Rust core, tauri.conf.json, capabilities/ (fs scoped to user-picked paths + model dir)
-src-tauri/binaries/         whisper-cli-aarch64-apple-darwin, ffmpeg-aarch64-apple-darwin  (gitignored, fetched by script)
-scripts/fetch-sidecars.sh   builds/downloads pinned whisper.cpp + ffmpeg (LGPL build) with checksums
-src/lib/backend/{index,web,native}.ts
-.github/workflows/desktop.yml   macos-14 (Apple Silicon) runner: build, sign, notarize, attach .dmg to Release
+src-tauri/                  Cargo.toml, tauri.conf.json, capabilities/ (core:default only), icons/
+src-tauri/src/              lib.rs, models.rs, transcribe.rs (+ unit tests)
+src-tauri/binaries/         whisper-cli-aarch64-apple-darwin (gitignored, built by script)
+scripts/fetch-sidecars.sh   builds whisper.cpp v1.9.6 (commit-pinned) with Metal, static
+scripts/desktop-assets.mjs  copies MediaPipe wasm + downloads pinned face models to public/mediapipe/
+src/lib/backend/            types, web, native (+ test), env, index
+.github/workflows/desktop.yml   macos-14: lint, tests, sidecar, cargo test, whisper smoke test, app + dmg, artifacts; Release on desktop-v* tags
 ```
-- **Scripts:** `pnpm tauri dev` and `pnpm tauri build`, with `@tauri-apps/cli` as a dev dependency. pnpm only.
-- **Licences:** ffmpeg must be an LGPL build (no `--enable-gpl`), and its licence goes in `LICENSES.md`. whisper.cpp is MIT.
+- **Scripts:** `pnpm tauri dev` / `pnpm tauri build` (both run `pnpm desktop:assets` first). pnpm only.
+- **Licences:** whisper.cpp is MIT. No ffmpeg ships.
 
 ## Milestones
 ### D0 Decisions and setup
 - [x] Settle the open decisions (see Decisions below)
 - [x] macOS access: the owner's Mac for development; GitHub Actions `macos-14` for builds and releases
-- [ ] VERIFY current versions: Tauri v2.x, whisper.cpp release, and the WebGPU / WebCodecs state in WKWebView on macOS 14 and 15
+- [x] Versions pinned (2026-12-19): Tauri 2.13, `@tauri-apps/api` 2.13, whisper.cpp v1.9.6 (`96ec4d98`)
+- [ ] VERIFY on a Mac: WebGPU / WebCodecs (`AudioDecoder`, `VideoEncoder`, AAC `AudioEncoder`) in WKWebView on macOS 14 and 15
 ### D1 Backend seam (web only, no Tauri yet)
 - [x] Add `src/lib/backend/` (`types.ts`, `web.ts`, `index.ts`) and move the whisper/render worker calls, ingest and face sampling behind `web.ts`; `pipeline.ts` and `render/export.ts` use `getBackend()`
-- [ ] Web app behaves exactly the same (tsc, lint, 37 tests and build pass; still needs a manual browser run: analyze, then export)
+- [ ] Web app behaves exactly the same (tsc, lint, tests and build pass; still needs a manual browser run: analyze, then export)
 ### D2 Tauri shell
-- [ ] `src-tauri/` loads the static `out/`; app opens, UI works with the **web** backend inside WKWebView
-- [ ] Check in WKWebView: workers, WASM SIMD, SharedArrayBuffer (do we still need cross-origin isolation?), and that the MediaPipe CDN load is replaced by a bundled model
-- [ ] Native file dialog → path → `<video>` preview through the asset protocol
+- [x] `src-tauri/` loads the static `out/` (dev: `localhost:3066`); window 1440×900, HTML drag-drop kept
+- [x] MediaPipe served from the bundle on desktop (`desktop-assets.mjs`, pinned hashes); CDN on web
+- [x] Top bar and processing screen say "Metal" on desktop (`computeLabel()`)
+- [x] ~~Native file dialog → path → asset protocol~~ not needed (see "Change from the first draft")
+- [ ] VERIFY on a Mac: `pnpm tauri dev` opens, the UI works, and workers and WASM SIMD run in WKWebView
 ### D3 Native transcription (the biggest gain)
-- [ ] `fetch-sidecars.sh` builds pinned whisper.cpp with Metal + Core ML and pinned LGPL ffmpeg, with checksums
-- [ ] Rust command `transcribe(path, model)` runs ffmpeg → PCM → whisper-cli, streams progress events, and returns `WordToken[]`
-- [ ] Rust command `energy(path)`, or reuse the PCM from ffmpeg
-- [ ] Map whisper.cpp tokens to words; test against a fixture transcript (word count and timestamps within ±80 ms of the web output)
-- [ ] Model manager: download, verify SHA-256, list, delete
+- [x] `fetch-sidecars.sh` builds pinned whisper.cpp (tag plus commit check) with Metal, static, embedded Metal library
+- [x] Rust: `audio_begin` / `audio_append` (raw PCM, `x-job` header) / `transcribe` (Channel progress) / `cancel_transcribe`
+- [x] Energy: reuse the web-side PCM (no Rust command needed)
+- [x] whisper JSON → `WordToken[]` (one word per segment; drops `[BLANK_AUDIO]` style markers). Rust unit tests for this, the progress parser and the WAV header; vitest for the PCM conversion
+- [x] CI smoke test: `say` → 16 kHz WAV → `whisper-cli` with the app's exact flags → asserts single-word segments and progress lines
+- [x] Model manager: download, verify SHA-256, status, delete (Rust); UI picker later
+- [ ] VERIFY on a Mac: a real podcast's word timestamps within ±80 ms of the web output; fill in the Benchmarks table
 ### D4 Export (measure first)
-- [ ] Benchmark mediabunny export inside WKWebView against the web version in Chrome
-- [ ] Only if it is more than 2× slower than realtime: build the ffmpeg + VideoToolbox path and check that captions match pixel for pixel
+- [x] `[export-bench]` console line per clip: backend, resolution, face time, encode time, realtime factor
+- [ ] Run the same 3 clips in Chrome (web) and in the desktop app; record the numbers below
+- [ ] Only if desktop export is more than 2× slower than realtime: build the ffmpeg + VideoToolbox path and check captions match pixel for pixel
+
 ### D5 Ship
-- [ ] Bundle ID `space.atiqisrak.localclip`; app icon from `icon-logo.png` (shrink the 7.5 MB source first)
-- [ ] CI ad-hoc signs (`codesign --force --deep -s -`); no notarization and no signing secrets needed
-- [ ] Attach `.dmg` plus a SHA-256 checksum to GitHub Releases; add a "Download for Mac (Apple Silicon)" link on the landing page, shown only on macOS
+- [x] Bundle ID `space.atiqisrak.localclip`; icons generated from `icon-logo.png` with `pnpm tauri icon` (macOS sizes only, about 700 KB)
+- [x] Ad-hoc signed via `bundle.macOS.signingIdentity: "-"`; CI checks it with `codesign --verify`; no secrets
+- [x] `desktop-v*` tag → GitHub Release with `.dmg` + `SHA256SUMS.txt` (workflow `release` job)
+- [ ] Add a "Download for Mac (Apple Silicon)" link on the landing page, shown only on macOS
 - [ ] README section: desktop vs web, and how to get past Gatekeeper on first launch ("Open Anyway" or `xattr`)
 
 ## Benchmarks (fill in during D3 and D4)
@@ -101,7 +113,7 @@ src/lib/backend/{index,web,native}.ts
 | 30 min, tiny.en | | | |
 | 30 min, base.en | | | |
 | 30 min, small.en | n/a (too slow) | | |
-| Export 3 clips, 1080p | | | |
+| Export 3 clips, 1080p (`[export-bench]` realtime) | | | |
 
 ## Acceptance criteria
 - 30-min 1080p podcast: transcription at least 3× faster than web on the same Mac; 3–5 clips exported; UI stays responsive.

@@ -1,13 +1,19 @@
+import { isDesktop } from './env';
 import type { Backend } from './types';
 import { webBackend } from './web';
 
 export type { Backend, EncodeRequest, Source, TranscribeEvents } from './types';
+export { isDesktop } from './env';
+
+let active: Promise<Backend> | null = null;
 
 /**
- * The active backend. D2/D3 (DESKTOP-PLAN.md) add a native backend chosen when
- * running inside Tauri (`'__TAURI_INTERNALS__' in window`), loaded by dynamic
- * import so the web build never ships Tauri code.
+ * The active backend: native inside the Tauri desktop app, web otherwise.
+ * The native module is a lazy chunk, never loaded on the web.
  */
-export function getBackend(): Backend {
-  return webBackend;
+export function getBackend(): Promise<Backend> {
+  active ??= isDesktop()
+    ? import('./native').then((m) => m.nativeBackend)
+    : Promise.resolve(webBackend);
+  return active;
 }

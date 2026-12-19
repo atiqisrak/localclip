@@ -52,16 +52,18 @@ export async function renderClip(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const backend = getBackend();
+  const backend = await getBackend();
+  const t0 = performance.now();
   let samples: FaceSample[] = [];
   try {
     samples = await backend.sampleFaces(file, clip.start, clip.end, (f) => onProgress(f * 0.15));
   } catch {
     // no face model (offline first run): centered crop
   }
+  const t1 = performance.now();
   const crop = buildCrop(samples, clip, vw, vh, settings.layout, settings.locks[clipKey(clip)]);
 
-  return backend.encodeClip(
+  const blob = await backend.encodeClip(
     file,
     {
       start: clip.start,
@@ -74,4 +76,13 @@ export async function renderClip(
     (f) => onProgress(0.15 + f * 0.85),
     signal,
   );
+  // Benchmark line for DESKTOP-PLAN.md D4 (web vs desktop export speed).
+  const dur = clip.end - clip.start;
+  const t2 = performance.now();
+  console.info(
+    `[export-bench] backend=${backend.kind} res=${settings.res} clip=${dur.toFixed(1)}s ` +
+      `faces=${((t1 - t0) / 1000).toFixed(1)}s encode=${((t2 - t1) / 1000).toFixed(1)}s ` +
+      `realtime=${(dur / ((t2 - t0) / 1000)).toFixed(2)}x`,
+  );
+  return blob;
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { hasWebGPU } from "@/lib/support";
+import { computeLabel, type ComputeLabel } from "@/lib/support";
 
 export function TopBar({ onHome, status }: { onHome?: () => void; status?: string }) {
-  const [backend, setBackend] = useState<"WebGPU" | "WASM" | null>(null);
+  const [backend, setBackend] = useState<ComputeLabel | null>(null);
   useEffect(() => {
     let live = true;
-    hasWebGPU().then((ok) => live && setBackend(ok ? "WebGPU" : "WASM"));
+    computeLabel().then((b) => live && setBackend(b));
     return () => {
       live = false;
     };

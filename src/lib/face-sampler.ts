@@ -2,10 +2,18 @@ import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import type { FaceBox, FaceSample } from '@/lib/types';
 
-const WASM_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm';
+import { isDesktop } from '@/lib/backend/env';
+
+// Desktop: bundled by scripts/desktop-assets.mjs (offline). Web: CDN.
+const LOCAL = isDesktop();
+const WASM_BASE = LOCAL ? '/mediapipe/wasm' : 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm';
 const MODELS = 'https://storage.googleapis.com/mediapipe-models';
-const LANDMARKER_URL = `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`;
-const DETECTOR_URL = `${MODELS}/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`;
+const LANDMARKER_URL = LOCAL
+  ? '/mediapipe/face_landmarker.task'
+  : `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`;
+const DETECTOR_URL = LOCAL
+  ? '/mediapipe/blaze_face_short_range.tflite'
+  : `${MODELS}/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`;
 
 /** Frames are downscaled before detection; results are mapped back to source pixels. */
 const DETECT_W = 1280;

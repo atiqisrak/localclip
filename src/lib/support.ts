@@ -1,3 +1,5 @@
+import { isDesktop } from '@/lib/backend/env';
+
 export type FeatureState = 'ok' | 'fallback' | 'missing';
 
 export interface Support {
@@ -26,6 +28,14 @@ export function hasWebGPU(): Promise<boolean> {
     }
   })();
   return gpuCheck;
+}
+
+export type ComputeLabel = 'Metal' | 'WebGPU' | 'WASM';
+
+/** What transcription runs on: Metal in the desktop app, else WebGPU or WASM. */
+export async function computeLabel(): Promise<ComputeLabel> {
+  if (isDesktop()) return 'Metal';
+  return (await hasWebGPU()) ? 'WebGPU' : 'WASM';
 }
 
 export function detectSupport(): Support {

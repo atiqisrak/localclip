@@ -68,7 +68,7 @@ export async function analyze(
   hooks: PipelineHooks,
   signal: AbortSignal,
 ): Promise<Analysis> {
-  const backend = getBackend();
+  const backend = await getBackend();
   hooks.step('decode', 'active', 0);
   plog(hooks, `ingest ${file.name} (${(file.size / 1e6).toFixed(1)} MB) via ${backend.kind} backend`);
   const ing = await backend.decodeAudio(file, (f) => hooks.step('decode', 'active', f));
