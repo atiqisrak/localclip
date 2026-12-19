@@ -50,6 +50,7 @@ interface Backend {
 | Scoring, crop, captions | `src/lib/engine/*` | Same code | No change. |
 | Export | mediabunny + WebCodecs in a worker | Same; **measured** by the `[export-bench]` console line | Safari's `VideoEncoder` uses VideoToolbox. An ffmpeg path is only built if D4 numbers say so. |
 | Files | `File` from input or drop | Same; window `dragDropEnabled: false` so HTML drop still works | No paths needed. |
+| Demo samples | `/demo-clips/` (98 MB, bundled in the site) | Streamed from `clip.atiqisrak.space` (`useSampleSrc()`); `desktop-assets --prune-out` drops them, local media and the onnxruntime wasm from the bundle | dmg 119 MB → 13 MB (CI fails above 40 MB). Samples need internet; your own files don't. |
 | Cross-origin isolation | COOP/COEP via `vercel.json` | Not set | Only transformers.js threads needed it, and the desktop app doesn't run that. |
 
 ## Models
