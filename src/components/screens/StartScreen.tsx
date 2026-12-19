@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
-import { Btn, Mono } from "@/components/ui";
+import { Upload } from "lucide-react";
+import { AppleLogo, Btn, Mono } from "@/components/ui";
 import { MAC_DOWNLOAD_URL, useIsDesktop } from "@/lib/download";
 import { SAMPLES, useSampleSrc } from "@/lib/samples";
 import type { WhisperModel } from "@/workers/whisper.worker";
@@ -54,7 +54,7 @@ export function StartScreen({
             rel="noopener"
             className="-mt-2 flex items-center gap-2 self-start rounded-full bg-sky px-4 py-2 text-sm font-semibold hover:bg-sky/70"
           >
-            <Download size={16} aria-hidden /> New: Mac app for Apple Silicon
+            <AppleLogo size={16} className="-mt-0.5" /> New: Mac app for Apple Silicon
             <span className="font-mono text-xs text-foreground/60">Download →</span>
           </a>
         )}
