@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { Btn, Mono } from "@/components/ui";
+import { MAC_DOWNLOAD_URL, useIsDesktop } from "@/lib/download";
 import { SAMPLES, useSampleSrc } from "@/lib/samples";
 import type { WhisperModel } from "@/workers/whisper.worker";
 
@@ -32,6 +33,7 @@ export function StartScreen({
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const src = useSampleSrc();
+  const desktop = useIsDesktop();
 
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-wrap items-center justify-between gap-x-10 gap-y-10 px-8 py-12">
@@ -45,6 +47,17 @@ export function StartScreen({
         <p className="max-w-[560px] text-lg text-muted">
           Transcription, face tracking and MP4 export all run on your own GPU, inside this tab. Nothing is uploaded.
         </p>
+        {!desktop && (
+          <a
+            href={MAC_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener"
+            className="-mt-2 flex items-center gap-2 self-start rounded-full bg-sky px-4 py-2 text-sm font-semibold hover:bg-sky/70"
+          >
+            <Download size={16} aria-hidden /> New: Mac app for Apple Silicon
+            <span className="font-mono text-xs text-foreground/60">Download →</span>
+          </a>
+        )}
 
         <div
           onDragOver={(e) => {

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 
 type Variant = 'primary' | 'ghost' | 'lilac' | 'lime';
 
@@ -18,6 +18,20 @@ export function Btn({
     <button
       {...props}
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-bold transition-colors disabled:opacity-40 ${variants[variant]} ${className}`}
+    />
+  );
+}
+
+/** A link styled like Btn, for downloads and external pages. */
+export function LinkBtn({
+  variant = 'primary',
+  className = '',
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: Variant }) {
+  return (
+    <a
+      {...props}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-bold transition-colors ${variants[variant]} ${className}`}
     />
   );
 }

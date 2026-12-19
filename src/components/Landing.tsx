@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowUp, Captions, Crop, Cpu, FileDown, Flame, ShieldCheck, WifiOff } from "lucide-react";
-import { Btn, Mono } from "@/components/ui";
+import { ArrowUp, Captions, Crop, Cpu, Download, FileDown, Flame, Laptop, ShieldCheck, WifiOff } from "lucide-react";
+import { Btn, LinkBtn, Mono } from "@/components/ui";
+import { MAC_DOWNLOAD_URL, useIsDesktop } from "@/lib/download";
 import { SAMPLES, useSampleSrc } from "@/lib/samples";
 
 // sample ids for the carousel (skips the near-blank title card)
@@ -16,6 +17,7 @@ const MARQUEE = [
   "Face-tracked 9:16 crop",
   "1080×1920 MP4",
   "0 bytes uploaded",
+  "Now on macOS",
 ];
 
 const STEPS = [
@@ -54,6 +56,10 @@ const FAQ = [
   {
     q: "Which Whisper model should I pick?",
     a: "tiny.en is the fast default for English. base.en is more accurate but slower and a bigger download. “multilingual tiny” handles other languages with lower accuracy.",
+  },
+  {
+    q: "Is there a desktop app?",
+    a: "Yes, a free Mac app for Apple Silicon (macOS 14+). It runs Whisper natively on the Metal GPU, so transcription is several times faster than in the browser. It's still in beta and not notarized yet: on first launch, open System Settings → Privacy & Security and click Open Anyway.",
   },
   { q: "What does it cost?", a: "Nothing. It's free and open source under the MIT license." },
   {
@@ -165,8 +171,49 @@ function Tile({
   );
 }
 
+const MAC_POINTS = [
+  "Whisper on the Metal GPU via whisper.cpp",
+  "Apple Silicon · macOS 14 Sonoma or later",
+  "~13 MB download, models fetched once",
+  "Same app, same privacy: nothing uploaded",
+];
+
+function MacSection() {
+  return (
+    <section id="mac" className="mx-auto w-full max-w-[1280px] px-5 py-14 sm:px-8 md:py-20">
+      <div className="grid gap-8 overflow-hidden rounded-[32px] bg-sky p-7 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-center md:p-12">
+        <div className="flex flex-col gap-5">
+          <span className="self-start rounded-full bg-foreground px-3.5 py-1 font-mono text-xs text-white">New · Mac app (beta)</span>
+          <h2 className="max-w-[640px] text-[clamp(30px,5vw,54px)] leading-[1.02] font-extrabold tracking-[-0.035em]">
+            localclip is on <span className="text-accent">macOS</span> too.
+          </h2>
+          <p className="max-w-[520px] text-lg text-foreground/70">
+            The desktop app uses your Mac&apos;s CPU, GPU and memory directly, so long episodes transcribe faster than in a browser tab. Free and
+            open source, like the web version.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <LinkBtn href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener">
+              <Download size={18} aria-hidden /> Download for Mac
+            </LinkBtn>
+            <Mono>Apple Silicon · free · MIT</Mono>
+          </div>
+        </div>
+        <ul className="flex flex-col gap-3 font-mono text-sm">
+          {MAC_POINTS.map((t) => (
+            <li key={t} className="flex items-center gap-3 rounded-2xl bg-white/70 px-4 py-3">
+              <Laptop size={16} className="flex-none" aria-hidden />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 export function Landing() {
   const top = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  const desktop = useIsDesktop();
   const items = [...MARQUEE, ...MARQUEE];
 
   return (
@@ -269,6 +316,8 @@ export function Landing() {
         </div>
       </Section>
 
+      {!desktop && <MacSection />}
+
       {/* privacy */}
       <section id="privacy" className="mx-auto w-full max-w-[1280px] px-5 py-6 sm:px-8">
         <div className="grid gap-8 rounded-[32px] bg-foreground p-7 text-white md:grid-cols-2 md:items-center md:p-12">
@@ -316,9 +365,16 @@ export function Landing() {
           <h2 className="max-w-[760px] text-[clamp(32px,5.5vw,68px)] leading-[0.98] font-extrabold tracking-[-0.045em]">
             Make your first Reel in a couple of minutes.
           </h2>
-          <Btn onClick={top}>
-            <ArrowUp size={18} aria-hidden /> Drop a video
-          </Btn>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Btn onClick={top}>
+              <ArrowUp size={18} aria-hidden /> Drop a video
+            </Btn>
+            {!desktop && (
+              <LinkBtn variant="ghost" href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener">
+                <Download size={18} aria-hidden /> Download for Mac
+              </LinkBtn>
+            )}
+          </div>
         </div>
       </section>
 
@@ -330,6 +386,11 @@ export function Landing() {
             <span className="font-extrabold text-foreground">localclip</span> · MIT licensed
           </span>
           <nav className="flex gap-5">
+            {!desktop && (
+              <a href={MAC_DOWNLOAD_URL} className="hover:text-foreground">
+                Mac app
+              </a>
+            )}
             <a href="https://github.com/atiqisrak/localclip" className="hover:text-foreground">
               GitHub
             </a>
