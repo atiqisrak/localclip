@@ -1,12 +1,13 @@
 "use client";
 
 import { Btn, Mono } from "@/components/ui";
-import { SAMPLES, sampleUrl, samplePoster, type Sample } from "@/lib/samples";
+import { SAMPLES, useSampleSrc, type Sample } from "@/lib/samples";
 import { dur } from "@/lib/format";
 import { tints } from "@/components/ui";
 
 function Card({ s, onPick }: { s: Sample; onPick: (s: Sample) => void }) {
   const tint = tints[s.id % 5];
+  const src = useSampleSrc();
   return (
     <article className="flex w-[176px] flex-col gap-2">
       <button
@@ -23,8 +24,8 @@ function Card({ s, onPick }: { s: Sample; onPick: (s: Sample) => void }) {
         }}
       >
         <video
-          src={sampleUrl(s)}
-          poster={samplePoster(s)}
+          src={src.url(s)}
+          poster={src.poster(s)}
           muted
           loop
           playsInline

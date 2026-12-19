@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window. App commands only; the shell plugin is used from Rust, never exposed to the page.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

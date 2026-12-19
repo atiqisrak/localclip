@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LocalClip",
+  "version": "0.1.0",
+  "identifier": "space.atiqisrak.localclip",
+  "build": {
+    "frontendDist": "../out",
+    "devUrl": "http://localhost:3066",
+    "beforeDevCommand": "pnpm desktop:assets && pnpm dev",
+    "beforeBuildCommand": "pnpm desktop:assets && pnpm build && pnpm desktop:assets --prune-out"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "LocalClip",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 720,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Video",
+    "shortDescription": "Podcast to captioned 9:16 Reels, on your Mac. No uploads.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
+    "externalBin": ["binaries/whisper-cli"],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    }
+  }
+}

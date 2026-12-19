@@ -1,0 +1,33 @@
+[package]
+name = "localclip"
+version = "0.1.0"
+description = "Turn a podcast into captioned 9:16 Reels on your Mac. No uploads."
+authors = ["Atiq Israk"]
+license = "MIT"
+repository = "https://github.com/atiqisrak/localclip"
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "localclip_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.13", features = ["stream"] }
+futures-util = "0.3"
+sha2 = "0.10"
+tokio = { version = "1", features = ["fs", "io-util"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

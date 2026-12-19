@@ -1,0 +1,5 @@
+/target/
+/gen/schemas
+# sidecars are built by scripts/fetch-sidecars.sh
+/binaries/*
+!/binaries/.gitkeep

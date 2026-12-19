@@ -117,6 +117,18 @@ pnpm dev      # http://localhost:3066
 
 Deploy `out/` to any static host. [`vercel.json`](vercel.json) sets the COOP and COEP headers that threaded WASM needs.
 
+## Mac app (beta)
+
+A native macOS build for Apple Silicon (macOS 14+). It runs the same UI, but transcribes with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the Mac's GPU (Metal) instead of in the browser. Media still never leaves your machine. Whisper models download once, checked against a SHA-256 checksum, and demo samples stream from this site.
+
+Builds come from GitHub Actions. They are ad-hoc signed but not notarized, so on first launch use **System Settings → Privacy & Security → Open Anyway**, or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/LocalClip.app
+```
+
+To build it yourself, see [docs/desktop.md](docs/desktop.md). The plan and decisions are in [DESKTOP-PLAN.md](DESKTOP-PLAN.md).
+
 ## Browser support
 
 | Browser | Status |

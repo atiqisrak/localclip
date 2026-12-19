@@ -27,11 +27,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tauri": "tauri",
+    "desktop:assets": "node scripts/desktop-assets.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "@mediapipe/tasks-vision": "^1.4.0",
+    "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^1.94.0",
     "mediabunny": "^1.66.8",
     "next": "16.5.3",
@@ -40,6 +43,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

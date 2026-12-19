@@ -48,6 +48,9 @@ CLAUDE.local.md
 # dev log collector
 /logs/
 
+# desktop build: MediaPipe assets copied by scripts/desktop-assets.mjs
+/public/mediapipe/
+
 # local-only media and unoptimized logo originals (public repo)
 /public/*.mp4
 /public/full-logo.png

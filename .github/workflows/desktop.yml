@@ -1,0 +1,126 @@
+name: Desktop (macOS)
+
+on:
+  push:
+    branches: ['desktop/**']
+    tags: ['desktop-v*']
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'src/lib/backend/**'
+      - 'scripts/fetch-sidecars.sh'
+      - 'scripts/desktop-assets.mjs'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest # Apple Silicon (arm64)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Cache whisper-cli sidecar
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries
+          key: whisper-cli-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-sidecars.sh') }}
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build whisper.cpp sidecar (Metal)
+        run: bash scripts/fetch-sidecars.sh
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build app + dmg (ad-hoc signed)
+        run: pnpm tauri build --bundles app,dmg
+
+      - name: Cache tiny.en model (smoke test)
+        uses: actions/cache@v4
+        with:
+          path: ~/whisper-models
+          key: ggml-tiny.en-921e4cf8
+      - name: Smoke test whisper-cli with the app's flags on generated speech
+        run: |
+          BIN="src-tauri/binaries/whisper-cli-aarch64-apple-darwin"
+          M=~/whisper-models/ggml-tiny.en.bin
+          mkdir -p ~/whisper-models
+          [ -f "$M" ] || curl -sSfL -o "$M" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+          echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $M" | shasum -a 256 -c
+          say -o "$RUNNER_TEMP/s.aiff" "Most people never ask this one simple question about their money."
+          afconvert -f WAVE -d LEI16@16000 -c 1 "$RUNNER_TEMP/s.aiff" "$RUNNER_TEMP/s.wav"
+          time "$BIN" -m "$M" -f "$RUNNER_TEMP/s.wav" -of "$RUNNER_TEMP/s" -oj -ml 1 -sow -pp -t 4 -l en 2> "$RUNNER_TEMP/err.txt"
+          grep -m3 "progress =" "$RUNNER_TEMP/err.txt" || { echo "no progress lines"; tail -20 "$RUNNER_TEMP/err.txt"; exit 1; }
+          grep -i "metal" "$RUNNER_TEMP/err.txt" | head -5 || true
+          python3 - "$RUNNER_TEMP/s.json" <<'EOF'
+          import json, sys
+          segs = json.load(open(sys.argv[1]))["transcription"]
+          words = [s["text"].strip() for s in segs if s["text"].strip()]
+          print(len(words), "words:", words)
+          assert len(words) >= 8, "expected one word per segment"
+          assert all(" " not in w for w in words), "segments should be single words"
+          assert "question" in " ".join(words).lower()
+          EOF
+      - name: Verify app signature
+        run: codesign --verify --deep --verbose=2 src-tauri/target/release/bundle/macos/LocalClip.app
+      - name: Check bundle contents and size
+        run: |
+          APP=src-tauri/target/release/bundle/macos/LocalClip.app
+          if find "$APP" -name '*.mp4' | grep -q .; then echo "videos must not ship in the app" >&2; exit 1; fi
+          du -sh "$APP" src-tauri/target/release/bundle/dmg/*.dmg
+          DMG_MB=$(( $(stat -f%z src-tauri/target/release/bundle/dmg/*.dmg) / 1048576 ))
+          [ "$DMG_MB" -le 40 ] || { echo "dmg is ${DMG_MB} MB (limit 40)" >&2; exit 1; }
+
+      - name: Checksums
+        run: |
+          cd src-tauri/target/release/bundle/dmg
+          shasum -a 256 *.dmg | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalClip-macos-arm64
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/dmg/SHA256SUMS.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cargo.lock
+          path: src-tauri/Cargo.lock
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LocalClip-macos-arm64
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LocalClip for Mac $GITHUB_REF_NAME" \
+            --notes "Apple Silicon (arm64), macOS 14+. Ad-hoc signed, not notarized: on first launch use System Settings → Privacy & Security → Open Anyway, or run \`xattr -dr com.apple.quarantine /Applications/LocalClip.app\`. Verify the download with SHA256SUMS.txt."
