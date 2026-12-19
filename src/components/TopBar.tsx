@@ -31,6 +31,9 @@ export function TopBar({ onHome, status }: { onHome?: () => void; status?: strin
         </span>
       </div>
       <nav className="flex items-center gap-5 text-[15px] font-medium text-muted">
+        <a href="/docs" className="hover:text-foreground">
+          Docs
+        </a>
         <a href="https://atiqisrak.space" className="hidden hover:text-foreground sm:inline">
           by Atiq Israk
         </a>
