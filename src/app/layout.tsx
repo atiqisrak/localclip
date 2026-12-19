@@ -16,6 +16,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://clip.atiqisrak.space"),
   title: "localclip | Viral Reels, in minutes",
   description:
     "Free, open-source video to captioned 9:16 clip maker. Transcription, hook scoring, face-tracked crop and rendering run 100% locally.",
@@ -28,6 +29,7 @@ const jsonLd = {
   applicationCategory: "MultimediaApplication",
   operatingSystem: "Any (modern browser)",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  isAccessibleForFree: true,
   license: "https://opensource.org/licenses/MIT",
 };
 

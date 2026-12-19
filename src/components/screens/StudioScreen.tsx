@@ -5,12 +5,13 @@ import { Pause, Play, Repeat, SkipBack } from "lucide-react";
 import { Btn, Mono, ScoreTile, tints } from "@/components/ui";
 import { Timeline } from "@/components/screens/Timeline";
 import { activeChunkIndex, activeWordIndex, chunkWords } from "@/lib/engine/captions";
+import { editWord, refreshClipWords, trimClip } from "@/lib/engine/clip-edit";
 import { dur, mmss } from "@/lib/format";
 import { useCrop, useLiveTime, usePlaying } from "@/lib/hooks";
 import type { Analysis } from "@/lib/pipeline";
 import { drawFrame, type CaptionStyle } from "@/lib/render/draw";
 import { clipKey, type ExportSettings } from "@/lib/render/export";
-import type { Clip, FaceSample } from "@/lib/types";
+import type { Clip, FaceSample, WordToken } from "@/lib/types";
 
 export type { CaptionStyle };
 const STYLES: Array<[CaptionStyle, string]> = [
@@ -213,6 +214,7 @@ export function StudioScreen({
   analysis,
   settings,
   onSettings,
+  onAnalysis,
   onExport,
   onNew,
 }: {
@@ -222,6 +224,8 @@ export function StudioScreen({
   analysis: Analysis;
   settings: ExportSettings;
   onSettings: (s: ExportSettings) => void;
+  /** clip trims and word edits replace the analysis */
+  onAnalysis: (a: Analysis) => void;
   onExport: () => void;
   onNew: () => void;
 }) {
@@ -246,6 +250,28 @@ export function StudioScreen({
     onSettings({ ...settings, locks });
   };
   const { samples, crop, status, progress, points, cw } = useCrop(file, clip, vw, vh, layout, lockX);
+  const [editing, setEditing] = useState<number | null>(null);
+
+  const trim = (start: number, end: number) => {
+    const lo = sel > 0 ? clips[sel - 1].end : 0;
+    const hi = sel < clips.length - 1 ? clips[sel + 1].start : duration;
+    const next = trimClip(clip, words, start, end, { lo, hi }, energy);
+    if (next === clip || (next.start === clip.start && next.end === clip.end)) return;
+    // a speaker lock is keyed by the clip's range: carry it over to the new range
+    if (key in settings.locks) {
+      const locks = { ...settings.locks, [clipKey(next)]: settings.locks[key] };
+      delete locks[key];
+      onSettings({ ...settings, locks });
+    }
+    onAnalysis({ ...analysis, clips: clips.map((c, i) => (i === sel ? next : c)) });
+  };
+
+  const commitWord = (w: WordToken, text: string) => {
+    setEditing(null);
+    if (text.trim() === w.text) return;
+    const nextWords = editWord(words, w, text);
+    onAnalysis({ ...analysis, words: nextWords, clips: refreshClipWords(clips, nextWords) });
+  };
 
   const seek = useCallback(
     (time: number) => {
@@ -254,10 +280,11 @@ export function StudioScreen({
     [video],
   );
 
-  // jump to the clip when it changes
+  // jump to the clip when it (or its start) changes; word edits keep the playhead
+  const clipStart = clip?.start;
   useEffect(() => {
-    if (video && clip) setTime(video, clip.start);
-  }, [video, clip]);
+    if (video && clipStart !== undefined) setTime(video, clipStart);
+  }, [video, clipStart]);
 
   // keep playback inside the selected clip
   useEffect(() => {
@@ -305,8 +332,9 @@ export function StudioScreen({
         <span className="font-mono text-[12.5px] text-foreground/80">
           {name} · {mmss(duration)} · {analysis.width}×{analysis.height} · {words.length} words
         </span>
-        <span className="flex items-center gap-4 text-sm font-medium text-muted">
-          Turn off Wi-Fi after the model cache to verify 100% local execution.
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-medium text-muted">
+          <span className="rounded-full bg-lime px-3 py-0.5 font-mono text-xs font-semibold text-foreground">0 KB Sent to Cloud</span>
+          ✈ Turn on airplane mode after the model cache to verify 100% local execution.
           <button onClick={onNew} className="rounded-full border-2 border-foreground px-3 py-0.5 font-bold text-foreground">
             New video
           </button>
@@ -386,18 +414,36 @@ export function StudioScreen({
           <div className="card flex flex-col gap-2.5 p-4">
             <div className="flex justify-between">
               <span className="text-[15px] font-bold">Transcript</span>
-              <Mono>click a word to seek</Mono>
+              <Mono>click to seek · double-click to edit</Mono>
             </div>
             <div className="flex max-h-44 flex-wrap gap-1 overflow-auto">
-              {clip.words.map((w, i) => (
-                <button
-                  key={i}
-                  onClick={() => seek(w.start)}
-                  className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${t >= w.start && t < w.end ? "bg-lime" : "bg-line-soft"}`}
-                >
-                  {w.text}
-                </button>
-              ))}
+              {clip.words.map((w) =>
+                editing === w.start ? (
+                  <input
+                    key={`${w.start}-edit`}
+                    autoFocus
+                    defaultValue={w.text}
+                    aria-label="Edit word (empty removes it)"
+                    size={Math.max(3, w.text.length + 1)}
+                    className="rounded-full border-2 border-foreground bg-white px-2.5 py-0 text-[15px] font-semibold outline-none"
+                    onBlur={(e) => commitWord(w, e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      else if (e.key === "Escape") setEditing(null);
+                    }}
+                  />
+                ) : (
+                  <button
+                    key={`${w.start}-${w.end}`}
+                    onClick={() => seek(w.start)}
+                    onDoubleClick={() => setEditing(w.start)}
+                    title="Double-click to edit"
+                    className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${t >= w.start && t < w.end ? "bg-lime" : "bg-line-soft"}`}
+                  >
+                    {w.text}
+                  </button>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -470,6 +516,7 @@ export function StudioScreen({
           sel={sel}
           pan={pan}
           tracking={status === "tracking"}
+          onTrim={trim}
           onSeek={(time, hit) => {
             if (hit >= 0 && hit !== sel) setSel(hit);
             else seek(time);

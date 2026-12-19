@@ -12,7 +12,7 @@ import { defaultSettings, type ExportSettings } from "@/lib/render/export";
 import { UnsupportedScreen } from "@/components/screens/UnsupportedScreen";
 import { AbortError, analyze, type Analysis } from "@/lib/pipeline";
 import { fetchSample, type Sample } from "@/lib/samples";
-import { detectSupport, type Support } from "@/lib/support";
+import { detectSupport, hasWebGPU, type Support } from "@/lib/support";
 import type { WhisperModel } from "@/workers/whisper.worker";
 
 type Screen = "start" | "samples" | "processing" | "studio" | "export";
@@ -53,16 +53,23 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const [backend, setBackend] = useState<"WebGPU" | "WASM">("WASM");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSupport(detectSupport());
+    let live = true;
+    hasWebGPU().then((ok) => live && setBackend(ok ? "WebGPU" : "WASM"));
+    return () => {
+      live = false;
+    };
   }, []);
 
+  // revoke only when the URL itself changes (clip edits replace `project` but keep the URL)
+  const projectUrl = project?.url;
   useEffect(() => {
-    if (!project) return;
-    const u = project.url;
-    return () => URL.revokeObjectURL(u);
-  }, [project]);
+    if (!projectUrl) return;
+    return () => URL.revokeObjectURL(projectUrl);
+  }, [projectUrl]);
 
   const run = useCallback(
     async (getFile: () => Promise<File>, label: string) => {
@@ -134,7 +141,7 @@ export default function Home() {
               meta={pending?.size ? `${(pending.size / 1e6).toFixed(1)} MB · Whisper ${model}` : `Whisper ${model}`}
               steps={steps}
               log={log}
-              backend={typeof navigator !== "undefined" && "gpu" in navigator ? "WebGPU" : "WASM"}
+              backend={backend}
               error={error}
               onCancel={home}
             />
@@ -147,6 +154,7 @@ export default function Home() {
               analysis={project.analysis}
               settings={settings}
               onSettings={setSettings}
+              onAnalysis={(analysis) => setProject((p) => (p ? { ...p, analysis } : p))}
               onExport={() => setScreen("export")}
               onNew={home}
             />

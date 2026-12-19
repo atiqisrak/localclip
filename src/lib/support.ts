@@ -8,6 +8,26 @@ export interface Support {
   usable: boolean;
 }
 
+type GpuNavigator = { gpu?: { requestAdapter(): Promise<unknown | null> } };
+let gpuCheck: Promise<boolean> | null = null;
+
+/**
+ * True only when `navigator.gpu` exists AND an adapter is actually returned.
+ * Works on the main thread and inside workers. Result is cached per context.
+ */
+export function hasWebGPU(): Promise<boolean> {
+  gpuCheck ??= (async () => {
+    const gpu = (navigator as unknown as GpuNavigator).gpu;
+    if (!gpu) return false;
+    try {
+      return (await gpu.requestAdapter()) != null;
+    } catch {
+      return false;
+    }
+  })();
+  return gpuCheck;
+}
+
 export function detectSupport(): Support {
   const webgpu: FeatureState = 'gpu' in navigator ? 'ok' : 'fallback';
   const webcodecs: FeatureState =

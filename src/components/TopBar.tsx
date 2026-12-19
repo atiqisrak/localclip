@@ -1,13 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
-const subscribe = () => () => {};
-const getBackend = () =>
-  typeof navigator !== "undefined" && "gpu" in navigator ? "WebGPU" : "WASM";
+import { useEffect, useState } from "react";
+import { hasWebGPU } from "@/lib/support";
 
 export function TopBar({ onHome, status }: { onHome?: () => void; status?: string }) {
-  const backend = useSyncExternalStore(subscribe, getBackend, () => null);
+  const [backend, setBackend] = useState<"WebGPU" | "WASM" | null>(null);
+  useEffect(() => {
+    let live = true;
+    hasWebGPU().then((ok) => live && setBackend(ok ? "WebGPU" : "WASM"));
+    return () => {
+      live = false;
+    };
+  }, []);
   const label = status ?? (backend ? `${backend} Ready` : "Checking this browser");
 
   return (

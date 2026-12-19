@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="localclip" width="220" />
+<img src="docs/assets/logo.png" alt="localclip" width="240" />
 
 # localclip
 
@@ -69,9 +69,10 @@ Most clipping tools upload your footage to a server, then charge you for the min
 |---|---|
 | **Whisper in a worker** | `whisper-tiny.en` (default), `whisper-base.en` or multilingual `tiny`, with word-level timestamps. |
 | **Hook scoring** | Scores question, number, "you" and contrarian openers, pace and loudness, with a dead-air penalty. The breakdown is visible, not a black box. |
-| **Face-tracked 9:16 crop** | BlazeFace at 4 fps, a 6% deadzone and EMA smoothing keep the speaker framed without jitter. Click a face to lock the crop on them. |
+| **Face-tracked 9:16 crop** | BlazeFace at 5 fps, a 4% deadzone and zero-phase smoothing keep the speaker framed without jitter. Click a face to lock the crop on them. |
 | **Caption presets** | Hormozi Pop, Minimal Editorial and Terminal Mono, drawn in sync with the words. |
-| **Timeline** | Waveform with clip markers, a playhead, and the camera-pan track. |
+| **Timeline** | Waveform with clip markers, a playhead, the camera-pan track, and trim handles that snap to word boundaries. |
+| **Editable transcript** | Double-click a word to fix it (empty removes it). Edits flow into the captions, `.srt` and `.json`. |
 | **Export** | `.mp4` rendered on-device with WebCodecs, plus `.srt` and `.json`. 1080×1920 or 720×1280. |
 | **Zero server** | Static export. The only network traffic is the one-time model download. |
 
@@ -84,14 +85,14 @@ Most clipping tools upload your footage to a server, then charge you for the min
                                                                                           ▼
                                                    hook scorer: top clips, sentence-aligned
                                                                                           │
- MediaPipe BlazeFace @ 4 fps ──► EMA + deadzone crop (or split 2-up) ──► render worker ──► .mp4 + .srt + .json
+ MediaPipe BlazeFace @ 5 fps ──► smoothed deadzone crop (or split 2-up) ──► render worker ──► .mp4 + .srt + .json
                                                       (OffscreenCanvas → WebCodecs H.264 + AAC)
 ```
 
 1. **Ingest.** The file is stream-decoded and resampled to 16 kHz mono. An RMS energy envelope is computed alongside.
 2. **Transcribe.** A Whisper model runs in a Web Worker and returns word-level timestamps.
 3. **Score.** The hook scorer picks sentence-aligned clips and breaks each score into hook triggers, pace, vocal energy and dead-air penalty.
-4. **Frame.** Faces are sampled at 4 fps and turned into a smoothed 9:16 crop path.
+4. **Frame.** Faces are sampled at 5 fps and turned into a smoothed 9:16 crop path.
 5. **Render.** A render worker draws frames and captions to an `OffscreenCanvas` and encodes with WebCodecs.
 
 The only requests the app makes are the one-time downloads of the model and WASM files (Hugging Face, jsDelivr, Google storage). The browser caches them, and after that the pipeline runs offline.

@@ -259,7 +259,7 @@ export function Landing() {
             </div>
           </Tile>
           <Tile className="bg-lime md:col-span-2" icon={<Flame size={22} aria-hidden />} title="Readable scoring" body="Openers, pace, loudness and dead air, each shown." />
-          <Tile className="bg-sky md:col-span-2" icon={<Crop size={22} aria-hidden />} title="Face-tracked crop" body="BlazeFace with a 6% deadzone and smoothing, or a split 2-up layout." />
+          <Tile className="bg-sky md:col-span-2" icon={<Crop size={22} aria-hidden />} title="Face-tracked crop" body="BlazeFace with a 4% deadzone and smoothing, or a split 2-up layout." />
           <Tile className="bg-peach md:col-span-2" icon={<FileDown size={22} aria-hidden />} title="Real files out" body="1080×1920 or 720×1280 MP4, plus .srt and .json. No watermark." />
           <Tile className="bg-mint md:col-span-2" icon={<Cpu size={22} aria-hidden />} title="Your GPU" body="Whisper on WebGPU when present, WASM otherwise. WebCodecs for H.264 + AAC." />
           <Tile className="bg-white md:col-span-6" icon={<WifiOff size={22} aria-hidden />} title="Works offline" body="Once the one-time model download is cached, the whole pipeline runs in airplane mode.">

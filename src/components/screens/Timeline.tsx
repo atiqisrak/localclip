@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { mmss } from "@/lib/format";
 import { useLiveTime } from "@/lib/hooks";
 import type { EnergyEnvelope } from "@/lib/engine/energy";
@@ -17,6 +17,7 @@ export function Timeline({
   onSeek,
   pan,
   tracking,
+  onTrim,
 }: {
   video: HTMLVideoElement | null;
   duration: number;
@@ -27,8 +28,16 @@ export function Timeline({
   /** crop x per 0..1 of the selected clip, 0..1 normalised */
   pan: number[];
   tracking: boolean;
+  /** called on handle release with the requested range (snapped by the caller) */
+  onTrim: (start: number, end: number) => void;
 }) {
   const t = useLiveTime(video);
+  const area = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ edge: "start" | "end"; t: number } | null>(null);
+  const timeAt = (clientX: number) => {
+    const r = area.current!.getBoundingClientRect();
+    return Math.min(duration, Math.max(0, ((clientX - r.left) / r.width) * duration));
+  };
   const bars = useMemo(() => {
     const v = energy.values;
     const out: number[] = [];
@@ -45,6 +54,45 @@ export function Timeline({
 
   const clip = clips[sel];
   const pct = (s: number) => `${(s / Math.max(duration, 0.001)) * 100}%`;
+  // live range while a handle is dragged
+  const viewStart = clip ? (drag?.edge === "start" ? Math.min(drag.t, clip.end) : clip.start) : 0;
+  const viewEnd = clip ? (drag?.edge === "end" ? Math.max(drag.t, clip.start) : clip.end) : 0;
+
+  const handle = (edge: "start" | "end") => (
+    <div
+      role="slider"
+      aria-label={edge === "start" ? "Trim clip start" : "Trim clip end"}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(edge === "start" ? viewStart : viewEnd)}
+      tabIndex={0}
+      className="absolute top-9 bottom-0 z-10 flex w-3 cursor-ew-resize touch-none items-center justify-center rounded-sm bg-foreground"
+      style={{ left: `calc(${pct(edge === "start" ? viewStart : viewEnd)} - 6px)` }}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDrag({ edge, t: timeAt(e.clientX) });
+      }}
+      onPointerMove={(e) => drag?.edge === edge && setDrag({ edge, t: timeAt(e.clientX) })}
+      onPointerUp={(e) => {
+        if (drag?.edge !== edge) return;
+        setDrag(null);
+        const t2 = timeAt(e.clientX);
+        if (edge === "start") onTrim(t2, clip.end);
+        else onTrim(clip.start, t2);
+      }}
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowLeft" ? -0.5 : e.key === "ArrowRight" ? 0.5 : 0;
+        if (!step) return;
+        e.preventDefault();
+        if (edge === "start") onTrim(clip.start + step, clip.end);
+        else onTrim(clip.start, clip.end + step);
+      }}
+    >
+      <span className="h-5 w-px bg-white" />
+    </div>
+  );
 
   return (
     <div className="card flex flex-col gap-3 p-5">
@@ -55,6 +103,7 @@ export function Timeline({
         </span>
       </div>
       <div
+        ref={area}
         className="relative h-[112px] cursor-pointer select-none"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -88,10 +137,14 @@ export function Timeline({
           })}
         </div>
         {clip && (
-          <div
-            className="pointer-events-none absolute top-9 bottom-0 rounded-md border-2 border-lime bg-lime/20"
-            style={{ left: pct(clip.start), width: pct(clip.end - clip.start) }}
-          />
+          <>
+            <div
+              className="pointer-events-none absolute top-9 bottom-0 rounded-md border-2 border-lime bg-lime/20"
+              style={{ left: pct(viewStart), width: pct(viewEnd - viewStart) }}
+            />
+            {handle("start")}
+            {handle("end")}
+          </>
         )}
         <div className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground" style={{ left: pct(Math.min(t, duration)) }}>
           <span className="absolute -top-0.5 -left-3 rounded-md bg-foreground px-1.5 font-mono text-[10px] text-white">
@@ -101,7 +154,7 @@ export function Timeline({
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-[13.5px] font-semibold text-muted">
-          Camera pan · selected clip · deadzone 6% · EMA 0.12
+          Camera pan · selected clip · deadzone 4% · smoothing τ 0.3 s
         </span>
         <div className="relative h-7 rounded-full bg-line-soft">
           {clip && !pan.length && (

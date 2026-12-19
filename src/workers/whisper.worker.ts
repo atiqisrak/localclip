@@ -2,6 +2,7 @@
 import { installDevLog } from '@/lib/devlog';
 import { pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
 import type { WordToken, WorkerMessage } from '@/lib/types';
+import { hasWebGPU } from '@/lib/support';
 
 installDevLog('whisper');
 
@@ -20,7 +21,7 @@ const STRIDE_S = 5;
 let cached: { key: string; asr: AutomaticSpeechRecognitionPipeline } | null = null;
 
 async function getPipeline(model: WhisperModel) {
-  const webgpu = 'gpu' in navigator;
+  const webgpu = await hasWebGPU();
   const key = `${model}:${webgpu}`;
   console.info('loading model', key);
   if (cached?.key === key) return cached.asr;
