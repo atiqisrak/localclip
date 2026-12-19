@@ -28,7 +28,7 @@ const jsonLd = {
   name: "localclip",
   applicationCategory: "MultimediaApplication",
   operatingSystem: "Any (modern browser), macOS 14+ (Apple Silicon)",
-  downloadUrl: "https://github.com/atiqisrak/localclip/releases",
+  downloadUrl: "https://github.com/atiqisrak/localclip/releases/latest",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   isAccessibleForFree: true,
   license: "https://opensource.org/licenses/MIT",

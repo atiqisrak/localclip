@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { isDesktop } from '@/lib/backend/env';
 
 /** Mac builds are published as GitHub Releases on `desktop-v*` tags. */
-export const MAC_DOWNLOAD_URL = 'https://github.com/atiqisrak/localclip/releases';
+export const MAC_DOWNLOAD_URL = 'https://github.com/atiqisrak/localclip/releases/latest';
 
 const noop = () => () => {};
 
