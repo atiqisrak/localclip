@@ -1,3 +1,6 @@
+import { useSyncExternalStore } from 'react';
+import { isDesktop } from '@/lib/backend/env';
+
 export interface Sample {
   id: number;
   title: string;
@@ -9,8 +12,22 @@ export interface Sample {
   hasAudio: boolean;
 }
 
-export const sampleUrl = (s: Sample) => `/demo-clips/demo${s.id}.mp4`;
-export const samplePoster = (s: Sample) => `/demo-clips/posters/demo${s.id}.jpg`;
+/**
+ * The desktop app does not bundle the demo clips (they are ~100 MB); it streams
+ * them from the website instead (CORS `*` and range requests are served).
+ */
+export const SAMPLE_ORIGIN = 'https://clip.atiqisrak.space';
+const sampleBase = () => (isDesktop() ? SAMPLE_ORIGIN : '');
+const noSubscribe = () => () => {};
+
+export const sampleUrl = (s: Sample, base = sampleBase()) => `${base}/demo-clips/demo${s.id}.mp4`;
+export const samplePoster = (s: Sample, base = sampleBase()) => `${base}/demo-clips/posters/demo${s.id}.jpg`;
+
+/** Hydration-safe sample URLs: relative while prerendering, remote on desktop once hydrated. */
+export function useSampleSrc() {
+  const base = useSyncExternalStore(noSubscribe, sampleBase, () => '');
+  return { url: (s: Sample) => sampleUrl(s, base), poster: (s: Sample) => samplePoster(s, base) };
+}
 
 const raw: Array<[string, number, number, boolean?, number?, number?]> = [
   ['Before / after UI breakdown', 40.6, 2.9],
@@ -45,7 +62,13 @@ export const SAMPLES: Sample[] = raw.map(([title, duration, sizeMb, hasAudio = t
 }));
 
 export async function fetchSample(s: Sample): Promise<File> {
-  const res = await fetch(sampleUrl(s));
+  const res = await fetch(sampleUrl(s)).catch(() => {
+    throw new Error(
+      isDesktop()
+        ? `Samples stream from ${SAMPLE_ORIGIN}. Check your internet connection, or drop in your own file.`
+        : `Could not load demo${s.id}.mp4`,
+    );
+  });
   if (!res.ok) throw new Error(`Could not load demo${s.id}.mp4 (${res.status})`);
   return new File([await res.blob()], `demo${s.id}.mp4`, { type: 'video/mp4' });
 }

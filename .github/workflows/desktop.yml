@@ -80,6 +80,13 @@ jobs:
           EOF
       - name: Verify app signature
         run: codesign --verify --deep --verbose=2 src-tauri/target/release/bundle/macos/LocalClip.app
+      - name: Check bundle contents and size
+        run: |
+          APP=src-tauri/target/release/bundle/macos/LocalClip.app
+          if find "$APP" -name '*.mp4' | grep -q .; then echo "videos must not ship in the app" >&2; exit 1; fi
+          du -sh "$APP" src-tauri/target/release/bundle/dmg/*.dmg
+          DMG_MB=$(( $(stat -f%z src-tauri/target/release/bundle/dmg/*.dmg) / 1048576 ))
+          [ "$DMG_MB" -le 40 ] || { echo "dmg is ${DMG_MB} MB (limit 40)" >&2; exit 1; }
 
       - name: Checksums
         run: |

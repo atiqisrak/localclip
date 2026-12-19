@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowUp, Captions, Crop, Cpu, FileDown, Flame, ShieldCheck, WifiOff } from "lucide-react";
 import { Btn, Mono } from "@/components/ui";
-import { SAMPLES, sampleUrl, samplePoster } from "@/lib/samples";
+import { SAMPLES, useSampleSrc } from "@/lib/samples";
 
 // sample ids for the carousel (skips the near-blank title card)
 const GALLERY = [2, 7, 12, 14, 19, 17, 1, 8, 13, 6];
@@ -97,6 +97,7 @@ function Section({
 function InView({ id, className = "" }: { id: number; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const s = SAMPLES[id - 1];
+  const src = useSampleSrc();
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -113,8 +114,8 @@ function InView({ id, className = "" }: { id: number; className?: string }) {
   return (
     <video
       ref={ref}
-      src={sampleUrl(s)}
-      poster={samplePoster(s)}
+      src={src.url(s)}
+      poster={src.poster(s)}
       muted
       loop
       playsInline

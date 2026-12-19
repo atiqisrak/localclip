@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated: MediaPipe assets for the desktop build, Rust build output.
+    "public/mediapipe/**",
+    "src-tauri/target/**",
   ]),
 ]);
 

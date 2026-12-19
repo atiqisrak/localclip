@@ -7,7 +7,7 @@
     "frontendDist": "../out",
     "devUrl": "http://localhost:3066",
     "beforeDevCommand": "pnpm desktop:assets && pnpm dev",
-    "beforeBuildCommand": "pnpm desktop:assets && pnpm build"
+    "beforeBuildCommand": "pnpm desktop:assets && pnpm build && pnpm desktop:assets --prune-out"
   },
   "app": {
     "windows": [

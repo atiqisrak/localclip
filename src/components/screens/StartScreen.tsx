@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Btn, Mono } from "@/components/ui";
-import { SAMPLES, sampleUrl, samplePoster } from "@/lib/samples";
+import { SAMPLES, useSampleSrc } from "@/lib/samples";
 import type { WhisperModel } from "@/workers/whisper.worker";
 
 const MODELS: Array<{ id: WhisperModel; label: string }> = [
@@ -31,6 +31,7 @@ export function StartScreen({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const src = useSampleSrc();
 
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-wrap items-center justify-between gap-x-10 gap-y-10 px-8 py-12">
@@ -107,8 +108,8 @@ export function StartScreen({
               className={`absolute aspect-[9/16] overflow-hidden rounded-[22px] shadow-[0_18px_40px_rgba(30,28,20,.16)] ${cls}`}
             >
               <video
-                src={sampleUrl(s)}
-                poster={samplePoster(s)}
+                src={src.url(s)}
+                poster={src.poster(s)}
                 autoPlay
                 muted
                 loop
@@ -134,7 +135,7 @@ export function StartScreen({
               key={n}
               className={`aspect-[9/16] w-[30%] max-w-[130px] overflow-hidden rounded-2xl shadow-[0_14px_30px_rgba(30,28,20,.16)] ${i === 1 ? "-mt-4 border-[3px] border-lime" : "mt-4"}`}
             >
-              <video src={sampleUrl(s)} poster={samplePoster(s)} autoPlay muted loop playsInline preload="metadata" className="size-full object-cover" />
+              <video src={src.url(s)} poster={src.poster(s)} autoPlay muted loop playsInline preload="metadata" className="size-full object-cover" />
             </div>
           );
         })}
