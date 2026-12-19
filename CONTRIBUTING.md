@@ -31,6 +31,24 @@ pnpm build
 - Third-party assets must tolerate COEP `credentialless` (see `vercel.json`).
 - Engine logic (scoring, crop, captions) should have vitest coverage.
 
+## Branches
+
+Name branches `<type>/<short-kebab-description>`, using the same types as commit messages:
+
+| Type | Use for | Example |
+|---|---|---|
+| `feat/` | new feature | `feat/caption-presets` |
+| `fix/` | bug fix | `fix/export-audio-drift` |
+| `refactor/` | no change to how the app behaves | `refactor/split-studio-screen` |
+| `docs/` | docs only | `docs/readme-desktop` |
+| `chore/`, `ci/` | tooling, dependencies, workflows | `ci/macos-build` |
+
+Work on a multi-step plan uses the plan's name and milestone instead of a type, e.g. `desktop/d2-tauri-shell` for step D2 of [DESKTOP-PLAN.md](DESKTOP-PLAN.md).
+
+- Lowercase letters, digits and hyphens only; keep names under about 40 characters.
+- One branch per PR; delete the branch once it is merged.
+- Do not push to `main` directly. Open a PR.
+
 ## Commits and PRs
 
 - Use short, imperative commit messages, e.g. `fix: clamp crop at frame edge`.
