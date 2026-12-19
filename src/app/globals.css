@@ -90,3 +90,95 @@ input:focus-visible {
     animation: none;
   }
 }
+
+/* ---- landing motion ----
+   Uses the individual translate/scale properties so it stacks on top of any
+   `transform: rotate()` an element already has for its layout. */
+.rv {
+  opacity: 0;
+  translate: var(--from, 0 32px);
+  scale: var(--s, 1);
+  transition:
+    opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s),
+    translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s),
+    scale 0.9s cubic-bezier(0.34, 1.3, 0.64, 1) var(--d, 0s);
+}
+.rv.in,
+.in .rv {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+/* highlighter sweep behind a phrase */
+.lc-mark {
+  background-image: linear-gradient(var(--hl), var(--hl));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  transition: background-size 0.8s cubic-bezier(0.6, 0, 0.2, 1) var(--d, 0s);
+}
+.in .lc-mark {
+  background-size: 100% 100%;
+}
+@keyframes lc-float {
+  50% {
+    translate: 0 var(--fy, -10px);
+  }
+}
+@keyframes lc-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes lc-rise {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+@keyframes lc-ring {
+  from {
+    scale: 1;
+    opacity: 0.55;
+  }
+  to {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
+.lc-float {
+  animation: lc-float var(--t, 7s) ease-in-out var(--fd, 0s) infinite;
+}
+.lc-pop {
+  animation: lc-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0s) both;
+}
+.lc-pop.lc-float {
+  animation:
+    lc-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0s) both,
+    lc-float var(--t, 7s) ease-in-out var(--fd, 0s) infinite;
+}
+.lc-rise {
+  animation: lc-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) both;
+}
+.lc-ring {
+  animation: lc-ring 2.2s ease-out var(--d, 0s) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv {
+    opacity: 1;
+    translate: none;
+    scale: none;
+    transition: none;
+  }
+  .lc-mark {
+    background-size: 100% 100%;
+    transition: none;
+  }
+  .lc-float,
+  .lc-pop,
+  .lc-rise,
+  .lc-ring {
+    animation: none;
+  }
+}

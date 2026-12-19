@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TopBar } from "@/components/TopBar";
-import { StartScreen } from "@/components/screens/StartScreen";
 import { Landing } from "@/components/Landing";
 import { SamplesScreen } from "@/components/screens/SamplesScreen";
 import { ProcessingScreen, type Steps } from "@/components/screens/ProcessingScreen";
@@ -41,6 +40,8 @@ export default function Home() {
   const [settings, setSettings] = useState<ExportSettings>(defaultSettings);
   const abort = useRef<AbortController | null>(null);
   const [demo, setDemo] = useState(false);
+  // unsupported browsers (phones, Safari, Firefox) still get the landing; the explanation shows when they try to make clips
+  const [blocked, setBlocked] = useState(false);
 
   // Shift+D: demo-recording mode (hides the top bar so screen recordings are clean)
   useEffect(() => {
@@ -110,25 +111,28 @@ export default function Home() {
 
   const home = () => {
     abort.current?.abort();
+    setBlocked(false);
     setScreen("start");
   };
 
+  const unsupported = support !== null && !support.usable;
+  const onLanding = screen === "start" && !blocked;
+
   return (
     <div className="flex min-h-screen flex-col">
-      {!demo && <TopBar onHome={home} status={support && !support.usable ? "Checking this browser" : undefined} />}
-      {support && !support.usable ? (
+      {!demo && !onLanding && <TopBar onHome={home} status={unsupported ? "Checking this browser" : undefined} />}
+      {blocked && support ? (
         <UnsupportedScreen support={support} />
       ) : (
         <>
           {screen === "start" && (
-            <StartScreen
+            <Landing
               model={model}
               onModel={setModel}
-              onFile={(f) => run(async () => f, f.name)}
-              onSamples={() => setScreen("samples")}
+              onFile={(f) => (unsupported ? setBlocked(true) : run(async () => f, f.name))}
+              onSamples={() => (unsupported ? setBlocked(true) : setScreen("samples"))}
             />
           )}
-          {screen === "start" && <Landing />}
           {screen === "samples" && (
             <SamplesScreen
               onBack={() => setScreen("start")}
