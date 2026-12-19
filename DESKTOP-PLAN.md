@@ -106,7 +106,7 @@ src/lib/backend/            types, web, native (+ test), env, index
 - [x] Ad-hoc signed via `bundle.macOS.signingIdentity: "-"`; CI checks it with `codesign --verify`; no secrets
 - [x] `desktop-v*` tag → GitHub Release with `.dmg` + `SHA256SUMS.txt` (workflow `release` job)
 - [ ] Add a "Download for Mac (Apple Silicon)" link on the landing page, shown only on macOS
-- [ ] README section: desktop vs web, and how to get past Gatekeeper on first launch ("Open Anyway" or `xattr`)
+- [x] README section: desktop vs web, and how to get past Gatekeeper on first launch ("Open Anyway" or `xattr`); developer guide in `docs/desktop.md`
 
 ## Benchmarks (fill in during D3 and D4)
 | Input | Web, Chrome WebGPU | Desktop, whisper.cpp Metal | Desktop, + Core ML |
