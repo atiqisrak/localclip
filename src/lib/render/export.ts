@@ -1,7 +1,7 @@
 import { cropWidth, dropFlatFaces, trackCrop, trackSplit } from '@/lib/engine/crop-tracker';
 import type { CaptionStyle } from '@/lib/render/draw';
 import type { Clip, FaceSample } from '@/lib/types';
-import type { RenderMessage, RenderRequest } from '@/workers/render.worker';
+import { getBackend } from '@/lib/backend';
 
 export const CROP_FPS = 30;
 
@@ -52,51 +52,26 @@ export async function renderClip(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<Blob> {
+  const backend = getBackend();
   let samples: FaceSample[] = [];
   try {
-    const { sampleFaces } = await import('@/lib/face-sampler');
-    samples = await sampleFaces(file, clip.start, clip.end, (f) => onProgress(f * 0.15));
+    samples = await backend.sampleFaces(file, clip.start, clip.end, (f) => onProgress(f * 0.15));
   } catch {
     // no face model (offline first run): centered crop
   }
   const crop = buildCrop(samples, clip, vw, vh, settings.layout, settings.locks[clipKey(clip)]);
 
-  return new Promise<Blob>((resolve, reject) => {
-    const worker = new Worker(new URL('../../workers/render.worker.ts', import.meta.url), { type: 'module' });
-    const onAbort = () => {
-      worker.terminate();
-      reject(new DOMException('Cancelled', 'AbortError'));
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const done = () => {
-      signal?.removeEventListener('abort', onAbort);
-      worker.terminate();
-    };
-    worker.onmessage = (e: MessageEvent<RenderMessage>) => {
-      const m = e.data;
-      if (m.type === 'progress') onProgress(0.15 + m.fraction * 0.85);
-      else if (m.type === 'done') {
-        done();
-        resolve(new Blob([m.buffer], { type: 'video/mp4' }));
-      } else {
-        done();
-        reject(new Error(m.message));
-      }
-    };
-    worker.onerror = (e) => {
-      done();
-      reject(new Error(e.message || 'Render worker failed'));
-    };
-    const req: RenderRequest = {
-      type: 'render',
-      file,
+  return backend.encodeClip(
+    file,
+    {
       start: clip.start,
       end: clip.end,
       words: clip.words,
       style: settings.style,
       width: settings.res === '720' ? 720 : 1080,
       crop,
-    };
-    worker.postMessage(req);
-  });
+    },
+    (f) => onProgress(0.15 + f * 0.85),
+    signal,
+  );
 }
