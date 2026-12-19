@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowUp, Captions, Crop, Cpu, Download, FileDown, Flame, Laptop, ShieldCheck, WifiOff } from "lucide-react";
-import { Btn, LinkBtn, Mono } from "@/components/ui";
+import { ArrowUp, Captions, Crop, Cpu, FileDown, Flame, Laptop, ShieldCheck, WifiOff } from "lucide-react";
+import { AppleLogo, Btn, LinkBtn, Mono } from "@/components/ui";
 import { MAC_DOWNLOAD_URL, useIsDesktop } from "@/lib/download";
 import { SAMPLES, useSampleSrc } from "@/lib/samples";
 
@@ -183,6 +183,9 @@ function MacSection() {
     <section id="mac" className="mx-auto w-full max-w-[1280px] px-5 py-14 sm:px-8 md:py-20">
       <div className="grid gap-8 overflow-hidden rounded-[32px] bg-sky p-7 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-center md:p-12">
         <div className="flex flex-col gap-5">
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-foreground text-white">
+            <AppleLogo size={30} className="-mt-1" />
+          </span>
           <span className="self-start rounded-full bg-foreground px-3.5 py-1 font-mono text-xs text-white">New · Mac app (beta)</span>
           <h2 className="max-w-[640px] text-[clamp(30px,5vw,54px)] leading-[1.02] font-extrabold tracking-[-0.035em]">
             localclip is on <span className="text-accent">macOS</span> too.
@@ -193,7 +196,7 @@ function MacSection() {
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <LinkBtn href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener">
-              <Download size={18} aria-hidden /> Download for Mac
+              <AppleLogo size={18} className="-mt-0.5" /> Download for Mac
             </LinkBtn>
             <Mono>Apple Silicon · free · MIT</Mono>
           </div>
@@ -371,7 +374,7 @@ export function Landing() {
             </Btn>
             {!desktop && (
               <LinkBtn variant="ghost" href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener">
-                <Download size={18} aria-hidden /> Download for Mac
+                <AppleLogo size={18} className="-mt-0.5" /> Download for Mac
               </LinkBtn>
             )}
           </div>
