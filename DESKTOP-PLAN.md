@@ -67,7 +67,7 @@ src-tauri/binaries/         whisper-cli-aarch64-apple-darwin (gitignored, built 
 scripts/fetch-sidecars.sh   builds whisper.cpp v1.9.6 (commit-pinned) with Metal, static
 scripts/desktop-assets.mjs  copies MediaPipe wasm + downloads pinned face models to public/mediapipe/
 src/lib/backend/            types, web, native (+ test), env, index
-.github/workflows/desktop.yml   macos-14: lint, tests, sidecar, cargo test, whisper smoke test, app + dmg, artifacts; Release on desktop-v* tags
+.github/workflows/desktop.yml   macos-latest (arm64): lint, tests, sidecar, cargo test, whisper smoke test, app + dmg, artifacts; Release on desktop-v* tags
 ```
 - **Scripts:** `pnpm tauri dev` / `pnpm tauri build` (both run `pnpm desktop:assets` first). pnpm only.
 - **Licences:** whisper.cpp is MIT. No ffmpeg ships.
@@ -75,7 +75,7 @@ src/lib/backend/            types, web, native (+ test), env, index
 ## Milestones
 ### D0 Decisions and setup
 - [x] Settle the open decisions (see Decisions below)
-- [x] macOS access: the owner's Mac for development; GitHub Actions `macos-14` for builds and releases
+- [x] macOS access: the owner's Mac for development; GitHub Actions `macos-latest` (arm64) for builds and releases
 - [x] Versions pinned (2026-12-19): Tauri 2.13, `@tauri-apps/api` 2.13, whisper.cpp v1.9.6 (`96ec4d98`)
 - [ ] VERIFY on a Mac: WebGPU / WebCodecs (`AudioDecoder`, `VideoEncoder`, AAC `AudioEncoder`) in WKWebView on macOS 14 and 15
 ### D1 Backend seam (web only, no Tauri yet)
@@ -136,5 +136,5 @@ src/lib/backend/            types, web, native (+ test), env, index
    - Or run `xattr -dr com.apple.quarantine /Applications/LocalClip.app`.
 3. **Build machines:**
    - The owner's Mac is for development (`pnpm tauri dev`).
-   - **GitHub Actions (`macos-14`) is the default for builds and releases.** Anyone can reproduce a release from the workflow, which keeps it open-source friendly.
+   - **GitHub Actions (`macos-latest` (arm64)) is the default for builds and releases.** Anyone can reproduce a release from the workflow, which keeps it open-source friendly.
 4. **Code location:** the same repo, with `src-tauri/` beside `src/`.
