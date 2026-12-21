@@ -1,0 +1,139 @@
+name: Desktop (Windows)
+
+on:
+  push:
+    branches: ['desktop/**']
+    tags: ['desktop-v*']
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'src/lib/backend/**'
+      - 'scripts/fetch-sidecars.sh'
+      - 'scripts/desktop-assets.mjs'
+      - '.github/workflows/desktop-windows.yml'
+      - '.github/release-notes.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest # x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Cache whisper-cli sidecar
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries
+          key: whisper-cli-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-sidecars.sh') }}
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build whisper.cpp sidecar (CPU, AVX2)
+        run: bash scripts/fetch-sidecars.sh
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build installer (NSIS)
+        run: pnpm tauri build --bundles nsis
+
+      - name: Cache tiny.en model (smoke test)
+        uses: actions/cache@v4
+        with:
+          path: ~/whisper-models
+          key: ggml-tiny.en-921e4cf8
+      - name: Smoke test whisper-cli with the app's flags on generated speech
+        shell: pwsh
+        run: |
+          $bin = "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
+          $dir = Join-Path $HOME "whisper-models"
+          $model = Join-Path $dir "ggml-tiny.en.bin"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          if (-not (Test-Path $model)) {
+            Invoke-WebRequest -Uri "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin" -OutFile $model
+          }
+          $hash = (Get-FileHash $model -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f") { throw "model checksum mismatch: $hash" }
+
+          # Speech -> 16 kHz mono 16-bit WAV, the same format the app stages.
+          Add-Type -AssemblyName System.Speech
+          $wav = Join-Path $env:RUNNER_TEMP "s.wav"
+          $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $synth.SetOutputToWaveFile($wav, $fmt)
+          $synth.Speak("Most people never ask this one simple question about their money.")
+          $synth.Dispose()
+
+          $of = Join-Path $env:RUNNER_TEMP "s"
+          $err = Join-Path $env:RUNNER_TEMP "err.txt"
+          & $bin -m $model -f $wav -of $of -oj -ml 1 -sow -pp -t 4 -l en 2> $err
+          if ($LASTEXITCODE -ne 0) { Get-Content $err -Tail 20; throw "whisper-cli exited $LASTEXITCODE" }
+          if (-not (Select-String -Path $err -Pattern "progress =" -Quiet)) { Get-Content $err -Tail 20; throw "no progress lines" }
+
+          $segs = (Get-Content "$of.json" -Raw | ConvertFrom-Json).transcription
+          $words = @($segs | ForEach-Object { $_.text.Trim() } | Where-Object { $_ })
+          Write-Host "$($words.Count) words: $($words -join ' | ')"
+          if ($words.Count -lt 8) { throw "expected one word per segment" }
+          if ($words | Where-Object { $_ -match ' ' }) { throw "segments should be single words" }
+          if (($words -join ' ').ToLower() -notmatch 'question') { throw "expected the word 'question'" }
+      - name: Check bundle size and contents
+        run: |
+          EXE=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe)
+          ls -l "$EXE"
+          MB=$(( $(stat -c%s "$EXE") / 1048576 ))
+          [ "$MB" -le 40 ] || { echo "installer is ${MB} MB (limit 40)" >&2; exit 1; }
+      - name: Checksums
+        run: |
+          cd src-tauri/target/release/bundle/nsis
+          sha256sum *-setup.exe | tee SHA256SUMS-windows.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalClip-windows-x64
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LocalClip-windows-x64
+          path: dist
+      - name: Attach to the GitHub Release (created by whichever platform job finishes first)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "LocalClip $GITHUB_REF_NAME" --notes-file .github/release-notes.md \
+              || gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          fi

@@ -127,7 +127,13 @@ Builds come from GitHub Actions. They are ad-hoc signed but not notarized, so on
 xattr -dr com.apple.quarantine /Applications/LocalClip.app
 ```
 
-To build it yourself, see [docs/desktop.md](docs/desktop.md). The plan and decisions are in [DESKTOP-PLAN.md](DESKTOP-PLAN.md).
+## Windows app (beta)
+
+A native Windows build (64-bit, Windows 10 or 11, CPU with AVX2). Same UI and same local-only rules as the Mac app. Transcription runs whisper.cpp on the **CPU** for now; GPU support is planned. If you have a good graphics card, the browser version (WebGPU) may be as fast, so compare both.
+
+The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
+
+To build either app yourself, see [docs/desktop.md](docs/desktop.md). The plan and decisions are in [DESKTOP-PLAN.md](DESKTOP-PLAN.md).
 
 ## Browser support
 
