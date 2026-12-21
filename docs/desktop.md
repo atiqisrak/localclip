@@ -1,6 +1,6 @@
-# LocalClip for Mac: developer guide
+# LocalClip desktop apps: developer guide
 
-How the macOS app is built, run, tested and released. The plan and the reasons behind each decision are in [DESKTOP-PLAN.md](../DESKTOP-PLAN.md); this file is the practical side.
+How the macOS and Windows apps are built, run, tested and released. The sections are written for the Mac app unless they say otherwise; Windows is in its own section below. The plan and the reasons behind each decision are in [DESKTOP-PLAN.md](../DESKTOP-PLAN.md); this file is the practical side.
 
 _Last updated: 2026-12-19._
 
@@ -100,7 +100,7 @@ CI cannot check speed: GitHub's Mac VMs show no Metal device in the log, so the 
    ```bash
    git tag desktop-v0.1.0 && git push origin desktop-v0.1.0
    ```
-4. CI builds and then publishes a GitHub Release with the `.dmg`, `SHA256SUMS.txt` and the Gatekeeper instructions.
+4. CI builds and then publishes a GitHub Release with the `.dmg`, the Windows `-setup.exe`, both checksum files and the Gatekeeper and SmartScreen instructions.
 
 ## Updating pinned versions
 
@@ -126,6 +126,24 @@ After changing `fetch-sidecars.sh`, the CI sidecar cache key changes automatical
 | `pnpm exec vitest run` fails under Git Bash on Windows | Use `pnpm test`. |
 | Samples fail in the app | They need internet. Also check `useSampleSrc()` and `isDesktop()`. |
 | `.dmg` over 40 MB fails CI | Something large reached `out/`. Check `--prune-out` in `scripts/desktop-assets.mjs`. |
+
+## Windows (D6)
+
+Same Tauri app, built on `windows-latest` by `.github/workflows/desktop-windows.yml`.
+
+| Part | How |
+|---|---|
+| Config | `src-tauri/tauri.windows.conf.json` is merged over `tauri.conf.json` on Windows: NSIS installer only, `icon.ico`, per-user install. |
+| Sidecar | `scripts/fetch-sidecars.sh` builds whisper.cpp for `x86_64-pc-windows-msvc`: CPU, AVX2/FMA/F16C, static MSVC runtime, no OpenMP, so the exe needs no VC++ redistributable. Run it from Git Bash with Visual Studio Build Tools and CMake. |
+| Web view | WebView2 (Chromium). WebGPU and WebCodecs should behave like Chrome. Not yet tested. |
+| Models, cache | Come from Tauri's app-data and cache paths, so they land under `%APPDATA%` and `%LOCALAPPDATA%` (`space.atiqisrak.localclip`). |
+| Label | The top bar says "CPU" on Windows and "Metal" on Mac (`computeLabel()`). |
+| Release | A `desktop-v*` tag runs both workflows. Whichever finishes first creates the Release, the other attaches its files. Notes come from `.github/release-notes.md`. |
+| Signing | None yet. SmartScreen warns on first run. Planned: apply to [SignPath Foundation](https://signpath.org/) (free for open source); the publisher would show as "SignPath Foundation". |
+
+Run on a Windows PC: install Rust (MSVC toolchain), Visual Studio Build Tools (C++ workload), CMake and pnpm, then `bash scripts/fetch-sidecars.sh` and `pnpm tauri dev`.
+
+**Nothing in the Windows build has been run yet.** It was written on a PC without Rust installed, so the first CI run is the first test. Expect to fix small things.
 
 ## Branches and PRs (2026-12-19)
 

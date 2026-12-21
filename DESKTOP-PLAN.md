@@ -11,7 +11,7 @@ Wrap the existing web app in a native macOS shell. Move the heavy steps onto the
 
 ## Non-goals
 - A native Swift rewrite of the UI.
-- Windows or Linux builds. Possible later, because Tauri supports them, but not planned.
+- Linux builds. Possible later, because Tauri supports them, but not planned. (Windows was added on 2026-12-21: see D6.)
 - Any cloud features, accounts, telemetry or auto-update server. Updates are manual downloads from GitHub Releases.
 
 ## Approach: Tauri v2 shell plus one native sidecar (whisper.cpp)
@@ -107,6 +107,19 @@ src/lib/backend/            types, web, native (+ test), env, index
 - [x] `desktop-v*` tag → GitHub Release with `.dmg` + `SHA256SUMS.txt` (workflow `release` job)
 - [ ] Add a "Download for Mac (Apple Silicon)" link on the landing page, shown only on macOS
 - [x] README section: desktop vs web, and how to get past Gatekeeper on first launch ("Open Anyway" or `xattr`); developer guide in `docs/desktop.md`
+
+### D6 Windows (added 2026-12-21)
+- [x] `tauri.windows.conf.json`: NSIS installer, `icon.ico`, per-user install
+- [x] `fetch-sidecars.sh` builds whisper.cpp for `x86_64-pc-windows-msvc` (CPU, AVX2, static runtime, no OpenMP)
+- [x] `desktop-windows.yml`: lint, tests, sidecar, `cargo test`, NSIS build, whisper smoke test (Windows speech synthesis → 16 kHz WAV → the app's exact flags), size check (≤ 40 MB), checksums
+- [x] One GitHub Release for both platforms: either workflow creates it, the other attaches files; shared notes in `.github/release-notes.md`
+- [x] Top bar says "CPU" on Windows
+- [ ] VERIFY: first CI run is green; fix whatever breaks (the code was written without a Rust toolchain on hand)
+- [ ] VERIFY on a Windows PC: install, open, analyze a podcast, export. WebGPU / WebCodecs in WebView2; SmartScreen steps match the README
+- [ ] Benchmark CPU whisper.cpp against the web version with WebGPU on the same PC. **On a PC with a discrete GPU the web version may win**, so the "several times faster" claim is Mac-only until measured
+- [ ] GPU transcription: whisper.cpp with Vulkan (works on NVIDIA, AMD and Intel). Needs the Vulkan SDK in CI; check that it falls back to CPU when no device is found
+- [ ] Code signing: apply to SignPath Foundation (free for open source), then add the signing step to CI
+- [ ] Windows download button on the landing page and docs, after the first release exists
 
 ## Benchmarks (fill in during D3 and D4)
 | Input | Web, Chrome WebGPU | Desktop, whisper.cpp Metal | Desktop, + Core ML |

@@ -30,11 +30,11 @@ export function hasWebGPU(): Promise<boolean> {
   return gpuCheck;
 }
 
-export type ComputeLabel = 'Metal' | 'WebGPU' | 'WASM';
+export type ComputeLabel = 'Metal' | 'CPU' | 'WebGPU' | 'WASM';
 
-/** What transcription runs on: Metal in the desktop app, else WebGPU or WASM. */
+/** What transcription runs on: whisper.cpp in the desktop app (Metal on Mac, CPU on Windows), else WebGPU or WASM. */
 export async function computeLabel(): Promise<ComputeLabel> {
-  if (isDesktop()) return 'Metal';
+  if (isDesktop()) return /Mac/i.test(navigator.userAgent) ? 'Metal' : 'CPU';
   return (await hasWebGPU()) ? 'WebGPU' : 'WASM';
 }
 
