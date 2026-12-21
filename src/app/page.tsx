@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TopBar } from "@/components/TopBar";
 import { Landing } from "@/components/Landing";
 import { SamplesScreen } from "@/components/screens/SamplesScreen";
+import { LinkScreen } from "@/components/screens/LinkScreen";
 import { ProcessingScreen, type Steps } from "@/components/screens/ProcessingScreen";
 import { StudioScreen } from "@/components/screens/StudioScreen";
 import { ExportScreen } from "@/components/screens/ExportScreen";
@@ -14,7 +15,7 @@ import { fetchSample, type Sample } from "@/lib/samples";
 import { computeLabel, detectSupport, type ComputeLabel, type Support } from "@/lib/support";
 import type { WhisperModel } from "@/workers/whisper.worker";
 
-type Screen = "start" | "samples" | "processing" | "studio" | "export";
+type Screen = "start" | "samples" | "link" | "processing" | "studio" | "export";
 interface Project {
   file: File;
   url: string;
@@ -131,7 +132,11 @@ export default function Home() {
               onModel={setModel}
               onFile={(f) => (unsupported ? setBlocked(true) : run(async () => f, f.name))}
               onSamples={() => (unsupported ? setBlocked(true) : setScreen("samples"))}
+              onLink={() => (unsupported ? setBlocked(true) : setScreen("link"))}
             />
+          )}
+          {screen === "link" && (
+            <LinkScreen onBack={() => setScreen("start")} onFile={(f) => run(async () => f, f.name)} />
           )}
           {screen === "samples" && (
             <SamplesScreen
