@@ -145,6 +145,38 @@ Run on a Windows PC: install Rust (MSVC toolchain), Visual Studio Build Tools (C
 
 **Nothing in the Windows build has been run yet.** It was written on a PC without Rust installed, so the first CI run is the first test. Expect to fix small things.
 
+## Paste a link (D7)
+
+Desktop only. The page calls these Rust commands (`src-tauri/src/ytdlp.rs`) through `src/lib/link/index.ts`:
+
+| Command | What it does |
+|---|---|
+| `tools_status` / `ensure_tools(force)` | Is yt-dlp installed; download it (and the quickjs runtime) once, SHA-256 checked. `force` re-downloads yt-dlp. Stored under the app data folder in `tools/`. |
+| `link_begin` | Reserves a job id and a folder in the app cache, so the page can cancel at any point. |
+| `link_download(id, url, maxHeight)` | Runs yt-dlp. Pass 1 is the video (`v.*`); pass 2 is the audio (`a.*`), only when the video has none. Progress and the title come back over a channel. |
+| `link_read(id, kind, offset, len)` | Raw bytes of a downloaded file, up to 16 MB at a time. |
+| `link_discard(id)` | Kills a running download and deletes the job's folder. Safe to call twice. |
+
+Then `fetchLink` reads the files into the page and, if there are two, joins them with `mergeAv` (packet copy, no re-encode) into one MP4.
+
+Try the same thing by hand, without the app. The flags that matter:
+
+```bash
+yt-dlp --ignore-config --no-playlist --js-runtimes "quickjs:C:/path/to/qjs.exe" \
+  -f "bv*[height<=720][vcodec^=avc1]/bv*[height<=720]/b[height<=720]/b" -o "v.%(ext)s" \
+  --progress-template "download:PROG %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s" \
+  --print "before_dl:TITLE %(title)s" --print "after_move:DONE %(acodec)s" --no-simulate -- "<link>"
+```
+
+`DONE none` means the video has no sound and the audio pass follows (`-f "ba[ext=m4a]/ba" -o "a.%(ext)s"`).
+
+| Problem | Cause / fix |
+|---|---|
+| "Update the downloader and retry" appears | A site changed. The button re-downloads yt-dlp. If it still fails, try the link in yt-dlp on its own to see the real error. |
+| "No supported JavaScript runtime" in yt-dlp output | The `--js-runtimes quickjs:<path>` path is wrong. On Windows pass a full path such as `C:/…/qjs.exe`; Git Bash rewrites `/c/…` paths. |
+| Sign-in / "not a bot" errors | The site wants a login. Not supported yet; the user downloads in their browser and drops the file. |
+| Title or file not found with non-English text | Check that `PYTHONUTF8=1` is still set in `run_pass`; the output file is found by scanning the job folder, not from a printed path. |
+
 ## Branches and PRs (2026-12-19)
 
 | Branch | State |

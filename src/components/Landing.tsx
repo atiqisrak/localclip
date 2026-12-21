@@ -324,12 +324,15 @@ function Hero({
   onModel,
   onPick,
   onSamples,
+  onLink,
 }: {
   desktop: boolean;
   model: WhisperModel;
   onModel: (m: WhisperModel) => void;
   onPick: () => void;
   onSamples: () => void;
+  /** desktop app only: paste a web link instead of picking a file */
+  onLink?: () => void;
 }) {
   const share = useSendLink();
   const rise = (i: number) => vars({ "--d": sec(0.1 + i * 0.09) });
@@ -408,6 +411,14 @@ function Hero({
           >
             Try an example
           </button>
+          {desktop && onLink && (
+            <button
+              onClick={onLink}
+              className={`flex min-h-[52px] items-center rounded-full border border-[#deded7] bg-white px-[26px] text-base font-bold hover:bg-[#fafaf8] ${LIFT}`}
+            >
+              Paste a link
+            </button>
+          )}
         </div>
         <label className="lc-rise -mt-2 hidden items-center gap-2 text-sm font-semibold text-[#55554e] md:flex" style={rise(4)}>
           Listening model
@@ -1211,12 +1222,15 @@ export function Landing({
   onModel,
   onFile,
   onSamples,
+  onLink,
 }: {
   model: WhisperModel;
   onModel: (m: WhisperModel) => void;
   /** a video was picked or dropped */
   onFile: (f: File) => void;
   onSamples: () => void;
+  /** paste a web link (desktop app only; the button is hidden when omitted or on the web) */
+  onLink?: () => void;
 }) {
   const desktop = useIsDesktop();
   const input = useRef<HTMLInputElement>(null);
@@ -1262,7 +1276,7 @@ export function Landing({
       )}
 
       <Header desktop={desktop} onMake={pick} />
-      <Hero desktop={desktop} model={model} onModel={onModel} onPick={pick} onSamples={onSamples} />
+      <Hero desktop={desktop} model={model} onModel={onModel} onPick={pick} onSamples={onSamples} onLink={onLink} />
       <ReelsIn />
       <HookReading />
       <Tour />

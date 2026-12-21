@@ -7,7 +7,7 @@ Wrap the existing web app in a native macOS shell. Move the heavy steps onto the
 - Handle long inputs, 2 h or more, without the browser's memory limits.
 - Read source files straight from disk, so files are never copied into the page.
 - Same UI, same engine, same outputs (.mp4 / .srt / .json).
-- Still 100% local. After the one-time model download it makes no network requests.
+- Still 100% local. After the one-time model download it makes no network requests, except paste-a-link (D7): it fetches yt-dlp once, and then only the links the user pastes.
 
 ## Non-goals
 - A native Swift rewrite of the UI.
@@ -120,6 +120,25 @@ src/lib/backend/            types, web, native (+ test), env, index
 - [ ] GPU transcription: whisper.cpp with Vulkan (works on NVIDIA, AMD and Intel). Needs the Vulkan SDK in CI; check that it falls back to CPU when no device is found
 - [ ] Code signing: apply to SignPath Foundation (free for open source), then add the signing step to CI
 - [ ] Windows download button on the landing page and docs, after the first release exists
+
+### D7 Paste a link (desktop only, added 2026-12-21)
+Users should not have to download a video and then upload it. In the desktop app they paste a link; yt-dlp runs **on their own computer** (their IP, their connection), and the result goes through the normal pipeline. Not in the web app: browsers cannot run yt-dlp, and a server for it would break "nothing leaves your device" and cost bandwidth.
+
+- **yt-dlp is fetched on first use**, not bundled (sites change often; a bundled copy goes stale). Stored in the app data folder. Checked against the SHA-256 list published with its release. "Update the downloader and retry" re-fetches it when a site breaks.
+- **JS runtime for YouTube:** quickjs-ng v0.18.0 (about 1.5 MB), pinned by SHA-256, passed with `--js-runtimes quickjs:<path>`.
+- **No ffmpeg.** YouTube serves 720p and above as separate video and audio streams. yt-dlp downloads each in its own pass (`v.*`, then `a.*` only if the video has no audio). The web view joins them by copying packets with mediabunny (`src/lib/link/merge.ts`), with no re-encoding.
+- **Files stay in the app cache** (`link/job-N`) and reach the page in 8 MB chunks over IPC (`link_read`), the same way audio goes the other way. They are deleted after loading, on cancel, and at the next start.
+- **Quality:** 480 / 720 (default) / 1080, H.264 preferred. The page holds the whole file in memory, so downloads over 2 GB are refused.
+- **Safety:** only `http(s)` links with no spaces are accepted, the link goes after `--` so it can never be read as an option, and `--ignore-config` is set.
+- **Verified on a Windows PC with the real yt-dlp:** the exact argument list on a YouTube video (separate 720p video and audio, no ffmpeg), the progress, title and codec output formats, error output, and `mergeAv` on the two downloaded files (one playable MP4 with both tracks, correct length).
+- [x] `src-tauri/src/ytdlp.rs`: `tools_status`, `ensure_tools`, `link_begin`, `link_download`, `link_read`, `link_discard`; unit tests
+- [x] `src/lib/link/`: `fetchLink`, `mergeAv`, name and error helpers (+ tests); `LinkScreen`; "Paste a link" button (desktop only)
+- [ ] VERIFY: CI green (the Rust was written without a compiler on hand)
+- [ ] VERIFY in the real app on Windows: paste a YouTube link, watch it download, analyze, export
+- [ ] VERIFY on a Mac: the downloaded `yt-dlp_macos` and `qjs-darwin-arm64` run (they are unsigned downloads without the quarantine flag, so they should), and WKWebView decodes what comes back
+- [ ] Decide: very long videos (2 h+) need more memory than the page can hold. If that matters, hand the file to the page by path instead of copying it
+- [ ] Playlists and channels (`--no-playlist` is set), cookies for sign-in sites, and a clip-range option (download only the part you want) are out of scope for now
+- **Terms of service:** downloading is the user's action, on their machine, of content they choose. The screen reminds them to use only videos they have the right to use. Some sites forbid downloading in their terms; this is why it is a desktop feature and not a hosted service.
 
 ## Benchmarks (fill in during D3 and D4)
 | Input | Web, Chrome WebGPU | Desktop, whisper.cpp Metal | Desktop, + Core ML |

@@ -133,6 +133,10 @@ A native Windows build (64-bit, Windows 10 or 11, CPU with AVX2). Same UI and sa
 
 The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
 
+## Paste a link (desktop apps)
+
+Both desktop apps can take a video link (YouTube and most other sites) instead of a file. A small downloader ([yt-dlp](https://github.com/yt-dlp/yt-dlp)) runs on your own computer, so nothing goes through our servers. The first time, it is downloaded once (about 25 MB) and checked against its published checksum. Only use videos you own or have permission to clip. The browser version does not have this: web pages cannot run it.
+
 To build either app yourself, see [docs/desktop.md](docs/desktop.md). The plan and decisions are in [DESKTOP-PLAN.md](DESKTOP-PLAN.md).
 
 ## Browser support
