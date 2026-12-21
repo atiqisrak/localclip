@@ -27,6 +27,9 @@ export function DocsHeader({ query, onQuery }: { query: string; onQuery: (q: str
               className="min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none"
             />
           </label>
+          <Link href="/changelog" className="px-1.5 py-2.5 font-semibold">
+            Changelog
+          </Link>
           <a href="https://github.com/atiqisrak/localclip" className="px-1.5 py-2.5 font-semibold">
             GitHub
           </a>

@@ -34,6 +34,9 @@ export function TopBar({ onHome, status }: { onHome?: () => void; status?: strin
         <a href="/docs" className="hover:text-foreground">
           Docs
         </a>
+        <a href="/changelog" className="hidden hover:text-foreground sm:inline">
+          Changelog
+        </a>
         <a href="https://atiqisrak.space" className="hidden hover:text-foreground sm:inline">
           by Atiq Israk
         </a>
