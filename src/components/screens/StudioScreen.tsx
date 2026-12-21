@@ -314,6 +314,13 @@ export function StudioScreen({
         : status === "fallback"
           ? "centered crop (no face model)"
           : "";
+  // Split silently falls back to the single crop; say why instead.
+  const splitNote =
+    layout !== "split" || status === "tracking" || status === "idle" || crop?.split?.length
+      ? ""
+      : status === "fallback"
+        ? "Split needs face tracking, which isn't available, so this clip uses a centered crop."
+        : "Split needs two faces on screen. Only one was found in this clip, so it uses the speaker-tracked crop.";
   const scoreRows: Array<[string, number, number]> = clip
     ? [
         ["Hook triggers", clip.breakdown.hook, 45],
@@ -483,6 +490,11 @@ export function StudioScreen({
                   </button>
                 ))}
               </div>
+              {splitNote && (
+                <p role="status" className="px-1 font-mono text-[11px] text-muted">
+                  {splitNote}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-bold">Resolution</span>
