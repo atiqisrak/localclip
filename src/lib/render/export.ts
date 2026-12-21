@@ -57,8 +57,12 @@ export async function renderClip(
   let samples: FaceSample[] = [];
   try {
     samples = await backend.sampleFaces(file, clip.start, clip.end, (f) => onProgress(f * 0.15));
-  } catch {
+  } catch (err) {
     // no face model (offline first run): centered crop
+    console.warn('[faces] sampling failed, using a centered crop', err);
+  }
+  if (settings.layout === 'split' && !samples.some((s) => s.faces.length >= 2)) {
+    console.warn('[faces] split layout needs 2 faces; none of', samples.length, 'samples had them, using single crop');
   }
   const t1 = performance.now();
   const crop = buildCrop(samples, clip, vw, vh, settings.layout, settings.locks[clipKey(clip)]);

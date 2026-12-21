@@ -67,7 +67,8 @@ export function useCrop(file: File | null, clip: Clip | undefined, vw: number, v
         cache.current.set(key, s);
         setSamples(s);
         setStatus("done");
-      } catch {
+      } catch (err) {
+        console.warn("[faces] sampling failed, using a centered crop", err);
         if (!cancelled) setStatus("fallback");
       }
     })();
