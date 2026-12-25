@@ -106,7 +106,7 @@ jobs:
           cd src-tauri/target/release/bundle/nsis
           sha256sum *-setup.exe | tee SHA256SUMS-windows.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: LocalClip-windows-x64
           path: |
